@@ -1,15 +1,69 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import { useColorScheme } from 'react-native';
+import React, { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  SpaceGrotesk_400Regular,
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_600SemiBold,
+  SpaceGrotesk_700Bold,
+} from '@expo-google-fonts/space-grotesk';
+import { DatabaseProvider, useDatabase } from '@/providers/DatabaseProvider';
+import { RevenueCatProvider } from '@/providers/RevenueCatProvider';
+import { useNotificationRouter } from '@/hooks/useNotifications';
+import { setupNotificationChannel } from '@/services/notifications';
+import { useBlockerSetup } from '@/hooks/useBlocker';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function RootContent() {
+  const dbState = useDatabase();
+  const [fontsLoaded] = useFonts({
+    SpaceGrotesk_400Regular,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+  });
+  useNotificationRouter();
+  useBlockerSetup();
+
+  useEffect(() => {
+    void setupNotificationChannel();
+  }, []);
+
+  useEffect(() => {
+    if (dbState !== 'loading' && fontsLoaded) {
+      SplashScreen.hideAsync();
+    }
+  }, [dbState, fontsLoaded]);
+
+  if (dbState === 'loading' || !fontsLoaded) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="onboarding" />
+      <Stack.Screen name="(app)" />
+      <Stack.Screen name="unlock" options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen
+        name="add-water"
+        options={{
+          presentation: 'formSheet',
+          sheetGrabberVisible: true,
+          sheetAllowedDetents: [0.5],
+          headerShown: false,
+        }}
+      />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <DatabaseProvider>
+      <RevenueCatProvider>
+        <RootContent />
+      </RevenueCatProvider>
+    </DatabaseProvider>
   );
 }

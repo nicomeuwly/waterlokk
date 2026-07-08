@@ -1,23 +1,42 @@
 {
   "expo": {
-    "name": "my-app",
-    "slug": "my-app",
+    "name": "WaterLokk",
+    "slug": "waterlokk",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
-    "userInterfaceStyle": "automatic",
+    "scheme": "waterlokk",
+    "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.waterlokk.app",
+      "entitlements": {
+        "com.apple.developer.family-controls": true,
+        "com.apple.security.application-groups": [
+          "group.com.waterlokk.app.blocker"
+        ]
+      },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "WaterLokk utilise ta localisation pour adapter ta dose à la température.",
+        "NSUserNotificationUsageDescription": "WaterLokk t'envoie des rappels pour boire à intervalles réguliers."
+      }
     },
     "android": {
+      "package": "com.waterlokk.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#0B3D5C",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ]
     },
     "web": {
       "output": "static",
@@ -26,9 +45,37 @@
     "plugins": [
       "expo-router",
       [
+        "expo-app-blocker",
+        {
+          "ios": {
+            "appGroup": "group.com.waterlokk.app.blocker",
+            "shield": {
+              "title": "Temps de boire 💧",
+              "primaryButtonColor": "#0B3D5C"
+            }
+          }
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#0B3D5C",
+          "androidMode": "default",
+          "androidCollapsedTitle": "WaterLokk"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "WaterLokk utilise ta localisation pour adapter ta dose à la température extérieure."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#0B3D5C",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76

@@ -1,0 +1,101 @@
+import { useEffect, useCallback } from 'react';
+import { Platform, Linking, Alert } from 'react-native';
+import { useRouter } from 'expo-router';
+import {
+  getBlockerPermissionStatus,
+  activateLock,
+  temporarilyUnlockAfterDrinking,
+  addShieldUnlockListener,
+  consumePendingUnlock,
+  openBlockerOverlaySettings,
+  openBlockerUsageStatsSettings,
+} from '@/services/blocker';
+
+/**
+ * Wire up the app-blocker lifecycle in the root layout.
+ *
+ * - On mount: checks permissions and requests them.
+ * - iOS: listens for the shield "Unlock" button tap and navigates to /unlock.
+ * - iOS: on each app foreground, checks if a deferred shield tap is pending.
+ * - Does NOT activate the lock here — activation happens from the notification
+ *   service when a reminder fires (see scheduleReminders / activateLock).
+ */
+export function useBlockerSetup(): void {
+  const router = useRouter();
+
+  // Permissions are requested in onboarding/screen-time, not on app launch.
+
+  // iOS: listen for shield "Unlock" tap while the app is in foreground
+  useEffect(() => {
+    const remove = addShieldUnlockListener(() => {
+      router.push('/unlock');
+    });
+    return remove;
+  }, [router]);
+
+  // iOS: check for a deferred shield tap (app was in background when user tapped)
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', () => {
+      if (consumePendingUnlock()) {
+        router.push('/unlock');
+      }
+    });
+
+    // Also check immediately on mount (app opened via shield tap)
+    if (consumePendingUnlock()) {
+      router.push('/unlock');
+    }
+
+    return () => sub.remove();
+  }, [router]);
+}
+
+/**
+ * Called when a scheduled notification fires — activates the lock.
+ * Also used to re-lock if the user dismisses the unlock screen without drinking.
+ */
+export async function activateBlockerLock(): Promise<void> {
+  const { allGranted } = await getBlockerPermissionStatus();
+  if (!allGranted) return; // silently skip if permissions weren't granted
+  await activateLock();
+}
+
+/**
+ * Called from the unlock screen after the user confirms they drank water.
+ * Temporarily unlocks for 60 minutes (one reminder interval at max), then auto-relocks.
+ */
+export async function unlockAfterDrinking(): Promise<void> {
+  await temporarilyUnlockAfterDrinking(60);
+}
+
+/**
+ * Called from the unlock screen if the user dismisses without drinking.
+ */
+export async function relockWithoutDrinking(): Promise<void> {
+  const { relockImmediately } = await import('@/services/blocker');
+  await relockImmediately();
+}
+
+/**
+ * Prompt the user to grant Android permissions manually.
+ * Called from the settings screen or onboarding.
+ */
+export function promptAndroidBlockerPermissions(): void {
+  if (Platform.OS !== 'android') return;
+
+  Alert.alert(
+    'Permissions requises',
+    'Pour bloquer les apps lors des rappels, WaterLokk a besoin de deux autorisations système :\n\n• Afficher par-dessus les autres apps\n• Accès à l\'utilisation des apps',
+    [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Overlay',
+        onPress: () => openBlockerOverlaySettings(),
+      },
+      {
+        text: 'Utilisation',
+        onPress: () => openBlockerUsageStatsSettings(),
+      },
+    ],
+  );
+}

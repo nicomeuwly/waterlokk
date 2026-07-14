@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { BackButton } from './BackButton';
+import { Colors, Motion } from '@/theme';
 
 interface Props {
   step: number;
@@ -10,15 +11,27 @@ interface Props {
 
 export function OnboardingHeader({ step, total = 7 }: Props) {
   const progress = useSharedValue(step / total);
-  const animStyle = useAnimatedStyle(() => ({
-    width: `${withTiming(step / total, { duration: 400 }) as unknown as number * 100}%`,
+
+  useEffect(() => {
+    progress.value = withTiming(step / total, {
+      duration: Motion.duration.slow,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [step, total, progress]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
   }));
 
   return (
     <View style={styles.row}>
       <BackButton />
-      <View style={styles.track}>
-        <Animated.View style={[styles.fill, { width: `${(step / total) * 100}%` }]} />
+      <View
+        style={styles.track}
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: total, now: step }}
+      >
+        <Animated.View style={[styles.fill, fillStyle]} />
       </View>
     </View>
   );
@@ -40,7 +53,7 @@ const styles = StyleSheet.create({
   },
   fill: {
     height: '100%',
-    backgroundColor: '#0B3D5C',
+    backgroundColor: Colors.primaryDark,
     borderRadius: 99,
   },
 });

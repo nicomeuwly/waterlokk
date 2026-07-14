@@ -1,13 +1,13 @@
 import React from 'react';
 import {
-  TouchableOpacity,
   Text,
   StyleSheet,
   type ViewStyle,
   type TextStyle,
   ActivityIndicator,
 } from 'react-native';
-import { Colors, ButtonHeight, Radius, Shadow } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { Colors, Fonts, ButtonHeight, Radius, Shadow } from '@/theme';
 
 interface Props {
   label: string;
@@ -34,10 +34,10 @@ export function Button({
   const isSecondary = variant === 'secondary';
 
   return (
-    <TouchableOpacity
+    <PressableScale
       onPress={onPress}
       disabled={disabled || loading}
-      activeOpacity={0.8}
+      haptic={isPrimary}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
@@ -50,7 +50,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? Colors.primaryDark : Colors.white} />
+        <ActivityIndicator color={isPrimary ? Colors.white : Colors.primaryDark} />
       ) : (
         <Text
           style={[
@@ -64,7 +64,7 @@ export function Button({
           {label}
         </Text>
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   label: {
+    fontFamily: Fonts.semiBold,
     fontSize: 16,
-    fontWeight: '600',
     letterSpacing: -0.3,
   },
   labelPrimary: {

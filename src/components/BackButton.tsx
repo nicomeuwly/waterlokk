@@ -1,21 +1,22 @@
 import React from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
+import { ChevronLeft } from 'lucide-react-native';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { Colors, Shadow } from '@/theme';
 
 export function BackButton() {
   const router = useRouter();
   return (
-    <TouchableOpacity
+    <PressableScale
       onPress={() => router.back()}
+      scaleTo={0.92}
       style={styles.btn}
       accessibilityRole="button"
       accessibilityLabel="Retour"
     >
-      <Svg width={9} height={16} viewBox="0 0 9 16">
-        <Path d="M8 1L1 8l7 7" stroke="#0C1C26" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    </TouchableOpacity>
+      <ChevronLeft size={20} color={Colors.textPrimary} strokeWidth={2.4} />
+    </PressableScale>
   );
 }
 
@@ -24,13 +25,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#fff',
+    backgroundColor: Colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
+    ...Shadow.light,
   },
 });

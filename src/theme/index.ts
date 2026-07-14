@@ -14,6 +14,11 @@ export const Colors = {
   accent: '#DE9A2F',
   accentAmber: '#BC6418',
   error: '#D93025',
+  // Water rendering (shared by home + unlock backgrounds)
+  waterSurface: '#1A6A8A',
+  waterDeep: '#07314A',
+  nightOverlay: 'rgba(7,20,30,0.38)',
+  success: '#2E7D32',
 } as const;
 
 // Space Grotesk — installed via @expo-google-fonts/space-grotesk
@@ -48,6 +53,47 @@ export const Spacing = {
 export const ButtonHeight = {
   primary: 58,
   unlock: 60,
+} as const;
+
+// The floating tab bar island (64pt) plus its 10pt gap from the safe area.
+// Screens must pad their bottom content by insets.bottom + TabBarHeight.
+export const TabBarHeight = 74;
+
+// Motion vocabulary — one set of springs/durations for the whole app.
+// `press` mimics UIKit's responsive touch-down; `gentle` for layout settles;
+// `bouncy` reserved for celebratory moments (goal reached, unlock).
+export const Motion = {
+  spring: {
+    press: { damping: 18, stiffness: 320, mass: 0.6 },
+    gentle: { damping: 22, stiffness: 180, mass: 1 },
+    bouncy: { damping: 12, stiffness: 160, mass: 1 },
+  },
+  duration: {
+    fast: 180,
+    base: 280,
+    slow: 450,
+    count: 650,
+  },
+  pressScale: 0.97,
+} as const;
+
+// Frosted-glass surfaces. Real blur on iOS only — Android/web get a
+// near-opaque fill (perf budget: no BlurView outside iOS).
+export const Glass = {
+  light: {
+    backgroundColor: 'rgba(255,255,255,0.70)',
+    borderColor: 'rgba(255,255,255,0.55)',
+    fallbackColor: 'rgba(255,255,255,0.94)',
+    blurIntensity: 28,
+    blurTint: 'light',
+  },
+  dark: {
+    backgroundColor: 'rgba(9,36,54,0.45)',
+    borderColor: 'rgba(255,255,255,0.14)',
+    fallbackColor: 'rgba(9,36,54,0.92)',
+    blurIntensity: 30,
+    blurTint: 'dark',
+  },
 } as const;
 
 export const Shadow = {

@@ -1,4 +1,4 @@
-import { calculerDose, DOSE_MIN_ML, DOSE_MAX_ML } from '../dose';
+import { calculerDose, DOSE_MIN_ML, DOSE_MAX_ML, DOSE_BASE_MAX_ML, MULT_RESSENTI } from '../dose';
 import type { DoseParams } from '../types';
 
 function makeDate(hour: number, min = 0): Date {
@@ -59,8 +59,35 @@ describe('calculerDose', () => {
       heureFin: makeDate(22),
       dejaBuMl: 1000,
     });
-    // restant=1000, rappels=1, doseBase=1000, *0.9=900 → clamp à 500
-    expect(result).toBe(DOSE_MAX_ML);
+    // restant=1000, rappels=1, doseBase=1000 → base plafonnée à DOSE_BASE_MAX_ML,
+    // puis *0.9 (ok) et arrondi à 10
+    const attendu = Math.round((DOSE_BASE_MAX_ML * MULT_RESSENTI.ok) / 10) * 10;
+    expect(result).toBe(attendu);
+  });
+
+  it('le ressenti différencie les doses même quand la base sature (haut)', () => {
+    const saturant = {
+      ...base,
+      maintenant: makeDate(23),
+      heureFin: makeDate(22),
+      dejaBuMl: 0, // restant énorme, 1 seul rappel → base au plafond
+    };
+    const ok = calculerDose({ ...saturant, ressenti: 'ok' });
+    const chaud = calculerDose({ ...saturant, ressenti: 'chaud' });
+    const tresSoif = calculerDose({ ...saturant, ressenti: 'tres_soif' });
+    expect(ok).toBeLessThan(chaud);
+    expect(chaud).toBeLessThan(tresSoif);
+    expect(tresSoif).toBe(DOSE_MAX_ML);
+  });
+
+  it('le ressenti différencie les doses quand la base touche le plancher (bas)', () => {
+    const plancher = { ...base, dejaBuMl: 1950 }; // restant=50 → base au plancher
+    const ok = calculerDose({ ...plancher, ressenti: 'ok' });
+    const chaud = calculerDose({ ...plancher, ressenti: 'chaud' });
+    const tresSoif = calculerDose({ ...plancher, ressenti: 'tres_soif' });
+    expect(ok).toBe(DOSE_MIN_ML);
+    expect(chaud).toBeGreaterThan(ok);
+    expect(tresSoif).toBeGreaterThan(chaud);
   });
 
   it('dose ne dépasse pas DOSE_MAX_ML', () => {

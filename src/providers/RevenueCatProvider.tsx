@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { initPurchases, addCustomerInfoListener, isPremium } from '@/services/purchases';
+import { initPurchases, addCustomerInfoListener, isPremium, ENTITLEMENT_ID } from '@/services/purchases';
 import type { CustomerInfo } from 'react-native-purchases';
 
 interface RevenueCatState {
@@ -29,7 +29,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     });
 
     const unsub = addCustomerInfoListener((info: CustomerInfo) => {
-      const active = info.entitlements.active['premium'] !== undefined;
+      const active = info.entitlements.active[ENTITLEMENT_ID] !== undefined;
       setState({ isLoading: false, isPremiumActive: active, customerInfo: info });
     });
 

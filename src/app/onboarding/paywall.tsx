@@ -1,19 +1,17 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Linking } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { Check, ChevronRight, LockOpen, Bell, CreditCard, type LucideIcon } from 'lucide-react-native';
+import { Button } from '@/components/Button';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { purchaseMonthly, purchaseYearly, restorePurchases } from '@/services/purchases';
+import { scheduleTrialEndReminder } from '@/services/notifications';
 import { setSetting } from '@/data/settings';
-import { Fonts } from '@/theme';
-
-function CheckIcon() {
-  return (
-    <Svg width={14} height={11} viewBox="0 0 14 11">
-      <Path d="M1 5.5L5 9.5L13 1.5" stroke="#0B3D5C" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
+import { selectionTick } from '@/lib/haptics';
+import { Colors, Fonts, Radius, Shadow } from '@/theme';
 
 function DropletIcon() {
   return (
@@ -31,12 +29,93 @@ const FEATURES = [
 ];
 
 type Plan = 'monthly' | 'yearly';
+type Stage = 'intro' | 'offer';
+
+// Blinkist-style trial timeline: showing exactly what happens and when
+// reduces the "will I get tricked into paying?" hesitation.
+function TrialTimeline({ chargeDateStr }: { chargeDateStr: string }) {
+  const steps: { icon: LucideIcon; title: string; text: string }[] = [
+    {
+      icon: LockOpen,
+      title: "Aujourd'hui",
+      text: 'Accès complet débloqué : verrou, doses et rituel.',
+    },
+    {
+      icon: Bell,
+      title: 'Jour 5',
+      text: "On te prévient que l'essai touche à sa fin.",
+    },
+    {
+      icon: CreditCard,
+      title: 'Jour 7',
+      text: `Premier prélèvement le ${chargeDateStr}, seulement si tu restes.`,
+    },
+  ];
+  return (
+    <View style={tlStyles.card}>
+      {steps.map((step, i) => {
+        const Icon = step.icon;
+        return (
+          <View key={step.title} style={tlStyles.row}>
+            <View style={tlStyles.rail}>
+              <View style={tlStyles.iconWrap}>
+                <Icon size={15} color={Colors.primaryDark} strokeWidth={2.2} />
+              </View>
+              {i < steps.length - 1 && <View style={tlStyles.connector} />}
+            </View>
+            <View style={tlStyles.texts}>
+              <Text style={tlStyles.stepTitle}>{step.title}</Text>
+              <Text style={tlStyles.stepText}>{step.text}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const tlStyles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.white,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    padding: 20,
+    paddingBottom: 12,
+    ...Shadow.medium,
+  },
+  row: { flexDirection: 'row', gap: 14 },
+  rail: { alignItems: 'center' },
+  iconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E3EFF2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  connector: {
+    flex: 1,
+    width: 2,
+    borderRadius: 1,
+    backgroundColor: '#E3EFF2',
+    marginVertical: 3,
+  },
+  texts: { flex: 1, paddingBottom: 18 },
+  stepTitle: { fontFamily: Fonts.bold, fontSize: 14.5, color: Colors.textPrimary },
+  stepText: { fontFamily: Fonts.regular, fontSize: 13.5, lineHeight: 19, color: Colors.textSecondary, marginTop: 2 },
+});
 
 export default function PaywallScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // 'app' when opened from inside the app (locked ritual card, settings) —
+  // the screen then closes in place instead of ending the onboarding.
+  const { source } = useLocalSearchParams<{ source?: string }>();
+  const fromApp = source === 'app';
+  const [stage, setStage] = useState<Stage>('intro');
   const [loading, setLoading] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<Plan>('monthly');
+  // Yearly by default: highest LTV, and the 7-day trial makes it low-risk.
+  const [selectedPlan, setSelectedPlan] = useState<Plan>('yearly');
 
   const now = new Date();
   const chargeDate = new Date(now);
@@ -47,11 +126,17 @@ export default function PaywallScreen() {
   async function handlePurchase() {
     setLoading(true);
     try {
-      const ok = selectedPlan === 'yearly' ? await purchaseYearly() : await purchaseMonthly();
-      if (ok) await finishOnboarding();
-      else Alert.alert('Erreur', "L'achat n'a pas pu être complété.");
+      const result = selectedPlan === 'yearly' ? await purchaseYearly() : await purchaseMonthly();
+      if (result === 'success') {
+        // The timeline above promises a day-5 heads-up — keep that promise.
+        await scheduleTrialEndReminder();
+        await finishOnboarding();
+      } else if (result === 'error') {
+        Alert.alert('Erreur', "L'achat n'a pas pu être complété. Réessaie dans un instant.");
+      }
+      // 'cancelled': the user closed the payment sheet — nothing to say.
     } catch {
-      Alert.alert('Erreur', "L'achat n'a pas pu être complété.");
+      Alert.alert('Erreur', "L'achat n'a pas pu être complété. Réessaie dans un instant.");
     } finally {
       setLoading(false);
     }
@@ -64,14 +149,67 @@ export default function PaywallScreen() {
   }
 
   async function finishOnboarding() {
+    if (fromApp) {
+      router.back();
+      return;
+    }
     await setSetting('onboarding_done', true);
     router.replace('/(app)/home');
   }
 
   const yearlyMonthly = (17.99 / 12).toFixed(2).replace('.', ',');
 
+  // Two-step paywall (multi-page beats single-page): first the value,
+  // then the offer — each page breathes instead of stacking everything.
+  if (stage === 'intro') {
+    return (
+      <View style={styles.container}>
+        <Animated.View
+          exiting={FadeOut.duration(180)}
+          style={[styles.introPage, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
+        >
+          <View style={styles.logoRow}>
+            <DropletIcon />
+            <Text style={styles.logoText}>WaterLokk</Text>
+          </View>
+
+          <Text style={styles.title}>Essaie WaterLokk{'\n'}gratuitement</Text>
+          <Text style={styles.introSub}>7 jours pour installer le rituel. Sans engagement.</Text>
+
+          <View style={styles.features}>
+            {FEATURES.map((f) => (
+              <View key={f} style={styles.featureRow}>
+                <View style={styles.checkCircle}>
+                  <Check size={15} color={Colors.primaryDark} strokeWidth={2.8} />
+                </View>
+                <Text style={styles.featureText}>{f}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.introSpacer} />
+
+          <PressableScale
+            onPress={() => setStage('offer')}
+            haptic
+            style={styles.cta}
+            accessibilityRole="button"
+            accessibilityLabel="Continuer"
+          >
+            <Text style={styles.ctaText}>Continuer</Text>
+            <ChevronRight size={19} color={Colors.white} strokeWidth={2.6} />
+          </PressableScale>
+          {fromApp && (
+            <Button label="Pas maintenant" variant="ghost" onPress={() => void finishOnboarding()} style={styles.skipBtn} />
+          )}
+        </Animated.View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
+      <Animated.View entering={FadeInDown.duration(300)} style={styles.offerPage}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 36 }]}
         showsVerticalScrollIndicator={false}
@@ -81,49 +219,21 @@ export default function PaywallScreen() {
           <Text style={styles.logoText}>WaterLokk</Text>
         </View>
 
-        <Text style={styles.title}>Essaie WaterLokk{'\n'}gratuitement</Text>
+        <Text style={styles.title}>Choisis ton plan</Text>
 
-        <View style={styles.features}>
-          {FEATURES.map((f) => (
-            <View key={f} style={styles.featureRow}>
-              <View style={styles.checkCircle}>
-                <CheckIcon />
-              </View>
-              <Text style={styles.featureText}>{f}</Text>
-            </View>
-          ))}
-        </View>
+        {/* What happens, and when — risk reduction beats persuasion */}
+        <TrialTimeline chargeDateStr={chargeDateStr} />
 
-        <View style={styles.spacer} />
-
-        {/* Plan selector */}
+        {/* Plan selector — yearly first and preselected */}
         <View style={styles.plans}>
-          {/* Monthly */}
-          <TouchableOpacity
-            onPress={() => setSelectedPlan('monthly')}
-            style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardActive]}
-            activeOpacity={0.8}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selectedPlan === 'monthly' }}
-          >
-            <View style={styles.planCardTop}>
-              <Text style={[styles.planName, selectedPlan === 'monthly' && styles.planNameActive]}>7 jours gratuits</Text>
-              <View style={[styles.planBadge, selectedPlan === 'monthly' ? styles.planBadgeActive : styles.planBadgeInactive]}>
-                <Text style={[styles.planBadgeText, selectedPlan !== 'monthly' && styles.planBadgeTextDark]}>PUIS 1,99 €/MOIS</Text>
-              </View>
-            </View>
-            {selectedPlan === 'monthly' && (
-              <Text style={styles.planLegal}>
-                Renouvellement automatique. Premier prélèvement le <Text style={styles.planLegalBold}>{chargeDateStr}</Text>. Annulable à tout moment depuis les réglages.
-              </Text>
-            )}
-          </TouchableOpacity>
-
           {/* Yearly */}
-          <TouchableOpacity
-            onPress={() => setSelectedPlan('yearly')}
+          <PressableScale
+            onPress={() => {
+              selectionTick();
+              setSelectedPlan('yearly');
+            }}
+            scaleTo={0.98}
             style={[styles.planCard, selectedPlan === 'yearly' && styles.planCardActive]}
-            activeOpacity={0.8}
             accessibilityRole="radio"
             accessibilityState={{ checked: selectedPlan === 'yearly' }}
           >
@@ -143,26 +253,55 @@ export default function PaywallScreen() {
             </View>
             {selectedPlan === 'yearly' && (
               <Text style={styles.planLegal}>
-                Renouvellement automatique. Premier prélèvement le <Text style={styles.planLegalBold}>{chargeDateStr}</Text>. Annulable à tout moment depuis les réglages.
+                Renouvellement automatique après les 7 jours gratuits. Premier prélèvement le <Text style={styles.planLegalBold}>{chargeDateStr}</Text>. Annulable à tout moment depuis les réglages.
               </Text>
             )}
-          </TouchableOpacity>
+          </PressableScale>
+
+          {/* Monthly */}
+          <PressableScale
+            onPress={() => {
+              selectionTick();
+              setSelectedPlan('monthly');
+            }}
+            scaleTo={0.98}
+            style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardActive]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selectedPlan === 'monthly' }}
+          >
+            <View style={styles.planCardTop}>
+              <Text style={[styles.planName, selectedPlan === 'monthly' && styles.planNameActive]}>Mensuel</Text>
+              <View style={[styles.planBadge, selectedPlan === 'monthly' ? styles.planBadgeActive : styles.planBadgeInactive]}>
+                <Text style={[styles.planBadgeText, selectedPlan !== 'monthly' && styles.planBadgeTextDark]}>1,99 €/MOIS</Text>
+              </View>
+            </View>
+            {selectedPlan === 'monthly' && (
+              <Text style={styles.planLegal}>
+                Renouvellement automatique après les 7 jours gratuits. Premier prélèvement le <Text style={styles.planLegalBold}>{chargeDateStr}</Text>. Annulable à tout moment depuis les réglages.
+              </Text>
+            )}
+          </PressableScale>
         </View>
 
-        <TouchableOpacity
-          onPress={handlePurchase}
-          style={[styles.btn, loading && { opacity: 0.6 }]}
+        <PressableScale
+          onPress={() => void handlePurchase()}
           disabled={loading}
-          activeOpacity={0.85}
+          haptic
+          style={[styles.cta, loading && styles.ctaLoading]}
           accessibilityRole="button"
-          accessibilityLabel="Démarrer l'essai gratuit"
+          accessibilityLabel="Démarrer mes 7 jours gratuits"
         >
-          <Text style={styles.btnText}>Démarrer l'essai gratuit</Text>
-        </TouchableOpacity>
+          <Text style={styles.ctaText}>Démarrer mes 7 jours gratuits</Text>
+          <ChevronRight size={19} color={Colors.white} strokeWidth={2.6} />
+        </PressableScale>
+        <Text style={styles.ctaSub}>Sans engagement · Annule à tout moment</Text>
 
-        <TouchableOpacity onPress={() => finishOnboarding()} style={styles.skipBtn} activeOpacity={0.7} accessibilityRole="button">
-          <Text style={styles.skipText}>Peut-être plus tard</Text>
-        </TouchableOpacity>
+        <Button
+          label={fromApp ? 'Pas maintenant' : 'Peut-être plus tard'}
+          variant="ghost"
+          onPress={() => void finishOnboarding()}
+          style={styles.skipBtn}
+        />
 
         <View style={styles.legalRow}>
           <TouchableOpacity onPress={() => Linking.openURL('https://waterlokk.app/terms')} accessibilityRole="link">
@@ -178,17 +317,29 @@ export default function PaywallScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F3F7F9' },
+  introPage: { flex: 1, paddingHorizontal: 26 },
+  offerPage: { flex: 1 },
   scroll: { paddingHorizontal: 26 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 26 },
   logoText: { fontFamily: Fonts.bold, fontSize: 18, color: '#0C1C26' },
   title: { fontFamily: Fonts.bold, fontSize: 30, lineHeight: 33, letterSpacing: -0.7, color: '#0C1C26', marginBottom: 24 },
-  features: { gap: 16 },
+  introSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 15.5,
+    lineHeight: 23,
+    color: Colors.textSecondary,
+    marginTop: -10,
+    marginBottom: 34,
+  },
+  introSpacer: { flex: 1 },
+  features: { gap: 22 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   checkCircle: {
     width: 30, height: 30, borderRadius: 15,
@@ -197,8 +348,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   featureText: { fontFamily: Fonts.regular, fontSize: 16, color: '#1E2F38', flex: 1 },
-  spacer: { minHeight: 28 },
-  plans: { gap: 12, marginBottom: 18 },
+  plans: { gap: 12, marginTop: 16, marginBottom: 18 },
   planCard: {
     backgroundColor: '#fff',
     borderRadius: 22,
@@ -240,19 +390,28 @@ const styles = StyleSheet.create({
   planBadgeTextDark: { color: '#5C6F7A' },
   planLegal: { fontFamily: Fonts.regular, marginTop: 12, fontSize: 13, lineHeight: 19, color: '#5C6F7A' },
   planLegalBold: { fontFamily: Fonts.semiBold, color: '#0C1C26' },
-  btn: {
-    width: '100%', height: 58, borderRadius: 18,
-    backgroundColor: '#0B3D5C',
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
-    elevation: 8,
+  cta: {
+    width: '100%',
+    height: 58,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: Colors.primaryDark,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    ...Shadow.heavy,
   },
-  btnText: { fontFamily: Fonts.bold, color: '#fff', fontSize: 17 },
-  skipBtn: { marginTop: 6, alignItems: 'center', padding: 10 },
-  skipText: { fontFamily: Fonts.medium, color: '#9DAAB2', fontSize: 14 },
+  ctaLoading: { opacity: 0.6 },
+  ctaText: { fontFamily: Fonts.bold, color: Colors.white, fontSize: 17 },
+  ctaSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: Colors.textTertiary,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  skipBtn: { marginTop: 2 },
   legalRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', marginTop: 16 },
   legalLink: { fontFamily: Fonts.regular, fontSize: 13, color: '#5C6F7A', textDecorationLine: 'underline' },
   legalDot: { color: '#9DAAB2', fontSize: 13 },

@@ -11,7 +11,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   return _db;
 }
 
-const MIGRATIONS: Array<(db: SQLite.SQLiteDatabase) => Promise<void>> = [
+const MIGRATIONS: ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
   async (db) => {
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS water_entries (

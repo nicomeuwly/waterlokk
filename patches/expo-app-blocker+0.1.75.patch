@@ -1,0 +1,15 @@
+diff --git a/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift b/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift
+index 66a1c2f..36f7d12 100644
+--- a/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift
++++ b/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift
+@@ -126,7 +126,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
+   }
+ 
+   override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
+-    makeConfig(appName: category.localizedDisplayName ?? "This category")
++    // Prefer the concrete app name over its category: "Instagram attendra…"
++    // reads right, "Réseaux sociaux attendra…" doesn't.
++    makeConfig(appName: application.localizedDisplayName ?? category.localizedDisplayName ?? "This app")
+   }
+ 
+   override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {

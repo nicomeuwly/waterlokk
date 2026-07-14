@@ -38,7 +38,7 @@ export async function setSetting<K extends keyof Settings>(key: K, value: Settin
 
 export async function getAllSettings(): Promise<Settings> {
   const result = { ...DEFAULTS };
-  const keys = Object.keys(DEFAULTS) as Array<keyof Settings>;
+  const keys = Object.keys(DEFAULTS) as (keyof Settings)[];
   await Promise.all(keys.map(async (k) => {
     (result[k] as Settings[typeof k]) = await getSetting(k);
   }));

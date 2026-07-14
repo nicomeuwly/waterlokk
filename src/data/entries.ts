@@ -33,7 +33,7 @@ export async function getEntriesByDate(date: string): Promise<WaterEntry[]> {
   );
 }
 
-export async function getWeekStats(): Promise<Array<{ date: string; total: number }>> {
+export async function getWeekStats(): Promise<{ date: string; total: number }[]> {
   const db = await getDb();
   return db.getAllAsync<{ date: string; total: number }>(
     `SELECT date(created_at) as date, SUM(amount_ml) as total

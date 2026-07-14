@@ -27,6 +27,9 @@ export function useHydration(): HydrationState {
     setConsumedMl(total);
   }, [dbState]);
 
+  // Async data load: every setState happens after an await (post-paint), the
+  // sync-setState rule just can't see through the async boundary.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh(); }, [refresh]);
 
   const addWater = useCallback(async (ml: number, source: 'manual' | 'unlock' = 'manual') => {

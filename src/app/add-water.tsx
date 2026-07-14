@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity,
-  TextInput, Keyboard,
-} from 'react-native';
-import { useRouter } from 'expo-router';
+import { View, Text, StyleSheet, TextInput, Dimensions, type LayoutChangeEvent } from 'react-native';
+import { useRouter, useNavigation } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { addEntry } from '@/data/entries';
-import { Fonts } from '@/theme';
+import { notifySuccess } from '@/lib/haptics';
+import { Colors, Fonts, Radius, Spacing } from '@/theme';
 
 const PRESETS = [
   { label: '200 ml', value: 200, fillPct: 40 },
@@ -16,11 +15,25 @@ const PRESETS = [
 
 export default function AddWaterSheet() {
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [custom, setCustom] = useState('');
 
+  // Size the detent to the measured content so the sheet hugs it exactly
+  // while staying attached to the bottom edge of the screen.
+  function handleLayout(e: LayoutChangeEvent) {
+    const winH = Dimensions.get('window').height;
+    const h = e.nativeEvent.layout.height;
+    if (winH > 0 && h > 0) {
+      navigation.setOptions({
+        sheetAllowedDetents: [Math.min(0.9, h / winH)],
+      });
+    }
+  }
+
   async function handleAdd(ml: number) {
     await addEntry(ml, 'manual');
+    notifySuccess();
     router.back();
   }
 
@@ -32,24 +45,24 @@ export default function AddWaterSheet() {
   }
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + 16 }]}>
-      <Text style={styles.title}>Ajouter de l'eau</Text>
+    <View style={[styles.container, { paddingBottom: insets.bottom + 8 }]} onLayout={handleLayout}>
+      <Text style={styles.title}>{"Ajouter de l'eau"}</Text>
 
       <View style={styles.presetsRow}>
         {PRESETS.map((p) => (
-          <TouchableOpacity
+          <PressableScale
             key={p.value}
-            onPress={() => handleAdd(p.value)}
+            onPress={() => void handleAdd(p.value)}
             style={styles.presetCard}
+            scaleTo={0.95}
             accessibilityRole="button"
             accessibilityLabel={p.label}
-            activeOpacity={0.8}
           >
             <View style={styles.bottleOuter}>
               <View style={[styles.bottleFill, { height: `${p.fillPct}%` }]} />
             </View>
             <Text style={styles.presetLabel}>{p.label}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         ))}
       </View>
 
@@ -57,42 +70,41 @@ export default function AddWaterSheet() {
         <TextInput
           style={styles.input}
           placeholder="Autre quantité (ml)"
-          placeholderTextColor="#9DAAB2"
-          keyboardType="numeric"
+          placeholderTextColor={Colors.textTertiary}
+          keyboardType="number-pad"
           value={custom}
           onChangeText={setCustom}
           maxLength={4}
           accessibilityLabel="Quantité personnalisée en millilitres"
-          returnKeyType="done"
-          onSubmitEditing={() => Keyboard.dismiss()}
           autoFocus={false}
         />
-        <TouchableOpacity
-          onPress={handleCustom}
-          style={[styles.addBtn, !custom && { opacity: 0.45 }]}
+        <PressableScale
+          onPress={() => void handleCustom()}
+          style={[styles.addBtn, !custom && styles.addBtnDisabled]}
           disabled={!custom}
           accessibilityRole="button"
           accessibilityLabel="Ajouter"
         >
           <Text style={styles.addBtnText}>Ajouter</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // No flex: 1 — the sheet uses fitToContents, so the container must
+  // report its natural height.
   container: {
-    flex: 1,
-    backgroundColor: '#F3F7F9',
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    gap: 24,
+    backgroundColor: Colors.background,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.screen,
+    gap: Spacing.xxl,
   },
   title: {
     fontFamily: Fonts.bold,
     fontSize: 22,
-    color: '#0C1C26',
+    color: Colors.textPrimary,
   },
   presetsRow: {
     flexDirection: 'row',
@@ -100,8 +112,8 @@ const styles = StyleSheet.create({
   },
   presetCard: {
     flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 22,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
     borderCurve: 'continuous',
     paddingVertical: 22,
     paddingHorizontal: 12,
@@ -112,21 +124,21 @@ const styles = StyleSheet.create({
   bottleOuter: {
     width: 44,
     height: 64,
-    borderRadius: 12,
+    borderRadius: Radius.sm,
     borderCurve: 'continuous',
-    backgroundColor: '#EAF1F4',
+    backgroundColor: Colors.backgroundElement,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
   bottleFill: {
     width: '100%',
-    backgroundColor: '#0B3D5C',
-    borderRadius: 12,
+    backgroundColor: Colors.primaryDark,
+    borderRadius: Radius.sm,
   },
   presetLabel: {
     fontFamily: Fonts.bold,
     fontSize: 15,
-    color: '#0C1C26',
+    color: Colors.textPrimary,
   },
   customRow: {
     flexDirection: 'row',
@@ -138,26 +150,29 @@ const styles = StyleSheet.create({
     height: 58,
     borderWidth: 1.5,
     borderColor: '#D4DEE4',
-    borderRadius: 16,
+    borderRadius: Radius.md,
     borderCurve: 'continuous',
     paddingHorizontal: 16,
     fontSize: 17,
-    color: '#0C1C26',
-    backgroundColor: '#fff',
+    color: Colors.textPrimary,
+    backgroundColor: Colors.white,
     fontVariant: ['tabular-nums'],
   },
   addBtn: {
     width: 110,
     height: 58,
-    backgroundColor: '#0B3D5C',
-    borderRadius: 16,
+    backgroundColor: Colors.primaryDark,
+    borderRadius: Radius.md,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  addBtnDisabled: {
+    opacity: 0.45,
+  },
   addBtnText: {
     fontFamily: Fonts.bold,
     fontSize: 16,
-    color: '#fff',
+    color: Colors.white,
   },
 });

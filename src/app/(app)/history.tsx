@@ -1,64 +1,95 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withDelay,
+  Easing,
+} from 'react-native-reanimated';
+import { Flame, CalendarCheck, Trophy } from 'lucide-react-native';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { getWeekStats } from '@/data/entries';
 import { getSetting } from '@/data/settings';
 import { calculerObjectifQuotidien } from '@/core/hydration';
 import { useDatabase } from '@/providers/DatabaseProvider';
-import { Fonts } from '@/theme';
+import { Colors, Fonts, Radius, Shadow, TabBarHeight } from '@/theme';
 
 interface DayStat { date: string; total: number; }
 
-function fmt(n: number) { return n.toLocaleString('fr-FR').replace(/ /g, ' '); }
+const TRACK_H = 108;
+// A day with any intake shows at least this much fill — an honest dot
+// instead of a stray hairline.
+const MIN_FILL_H = 10;
 
-// Bar chart with gradient fill — exactly matching the design
+// One animated bar: a solid fill pinned to the bottom of the track, growing
+// upward with a small stagger per day. Plain View on purpose: an SVG nested
+// inside a Reanimated-sized container doesn't track the animated size and
+// leaves stale slivers floating mid-track.
+function Bar({ pct, index, isToday }: { pct: number; index: number; isToday: boolean }) {
+  const h = useSharedValue(0);
+
+  useEffect(() => {
+    const target = pct > 0 ? Math.max(MIN_FILL_H, (pct / 100) * TRACK_H) : 0;
+    h.value = withDelay(
+      120 + index * 55,
+      withTiming(target, { duration: 550, easing: Easing.out(Easing.cubic) }),
+    );
+  }, [pct, index, h]);
+
+  const fillStyle = useAnimatedStyle(() => ({ height: h.value }));
+
+  return (
+    <View style={barStyles.barTrack}>
+      {pct > 0 && (
+        <Animated.View style={[barStyles.barFill, isToday && barStyles.barFillToday, fillStyle]} />
+      )}
+    </View>
+  );
+}
+
+// Indexed by Date.getDay() (0 = dimanche).
+const DAY_LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
 function WeekBarChart({ stats, goal }: { stats: DayStat[]; goal: number }) {
   const today = new Date();
   const todayStr = today.toISOString().slice(0, 10);
-  const dayLabels = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-  const last7: DayStat[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
+  // Calendar week, Monday through Sunday. Future days simply stay empty.
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const week: (DayStat & { label: string })[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
     const dateStr = d.toISOString().slice(0, 10);
     const stat = stats.find((s) => s.date === dateStr);
-    last7.push({ date: dateStr, total: stat?.total ?? 0 });
+    week.push({ date: dateStr, total: stat?.total ?? 0, label: DAY_LETTERS[d.getDay()] ?? '' });
   }
 
-  const totalMl = last7.reduce((s, d) => s + d.total, 0);
-  const avgL = totalMl > 0 ? (totalMl / last7.filter(d => d.total > 0).length / 1000).toFixed(1) : '0.0';
+  const totalMl = week.reduce((s, d) => s + d.total, 0);
+  const activeDays = week.filter((d) => d.total > 0).length;
+  const avgL = totalMl > 0 ? (totalMl / activeDays / 1000).toFixed(1) : '0.0';
 
   return (
     <View style={barStyles.card}>
       <View style={barStyles.headerRow}>
         <Text style={barStyles.title}>Cette semaine</Text>
-        <Text style={barStyles.avg}>moy. <Text style={barStyles.avgBold}>{avgL} L</Text></Text>
+        <Text style={barStyles.avg}>
+          moy. <Text style={barStyles.avgBold}>{avgL} L</Text>
+        </Text>
       </View>
       <View style={barStyles.barsRow}>
-        {last7.map((day, i) => {
+        {week.map((day, i) => {
           const pct = goal > 0 ? Math.min(100, (day.total / goal) * 100) : 0;
           const isToday = day.date === todayStr;
           return (
             <View key={day.date} style={barStyles.col}>
-              <View style={barStyles.barTrack}>
-                {pct > 0 && (
-                  <View style={[barStyles.barFill, { height: `${pct}%` }]}>
-                    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-                      <Defs>
-                        <LinearGradient id={`bg${i}`} x1="0" y1="0" x2="0" y2="1">
-                          <Stop offset="0" stopColor="#1F6E8C" />
-                          <Stop offset="1" stopColor="#0B3D5C" />
-                        </LinearGradient>
-                      </Defs>
-                      <Rect x={0} y={0} width="100%" height="100%" fill={`url(#bg${i})`} rx={9} />
-                    </Svg>
-                  </View>
-                )}
-              </View>
+              <Bar pct={pct} index={i} isToday={isToday} />
               <Text style={[barStyles.dayLabel, isToday && barStyles.dayLabelActive]}>
-                {dayLabels[i]}
+                {day.label}
               </Text>
             </View>
           );
@@ -70,15 +101,12 @@ function WeekBarChart({ stats, goal }: { stats: DayStat[]; goal: number }) {
 
 const barStyles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
     padding: 22,
     paddingHorizontal: 20,
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 4,
+    ...Shadow.medium,
   },
   headerRow: {
     flexDirection: 'row',
@@ -86,22 +114,34 @@ const barStyles = StyleSheet.create({
     alignItems: 'baseline',
     marginBottom: 18,
   },
-  title: { fontFamily: Fonts.bold, fontSize: 15, color: '#0C1C26' },
-  avg: { fontSize: 13.5, color: '#5C6F7A' },
-  avgBold: { fontFamily: Fonts.bold, color: '#0B3D5C' },
-  barsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 120 },
+  title: { fontFamily: Fonts.bold, fontSize: 15, color: Colors.textPrimary },
+  avg: { fontFamily: Fonts.regular, fontSize: 13.5, color: Colors.textSecondary },
+  avgBold: { fontFamily: Fonts.bold, color: Colors.primaryDark },
+  barsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+  },
   col: { flex: 1, alignItems: 'center', gap: 8 },
   barTrack: {
-    flex: 1,
+    height: TRACK_H,
     width: 18,
-    borderRadius: 99,
+    borderRadius: Radius.full,
     overflow: 'hidden',
-    backgroundColor: '#EAF1F4',
+    backgroundColor: Colors.backgroundElement,
     justifyContent: 'flex-end',
   },
-  barFill: { width: '100%', borderRadius: 99, overflow: 'hidden' },
-  dayLabel: { fontSize: 12, fontFamily: Fonts.semiBold, color: '#9DAAB2' },
-  dayLabelActive: { color: '#0B3D5C', fontFamily: Fonts.bold },
+  barFill: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.secondaryBlue,
+  },
+  barFillToday: { backgroundColor: Colors.primaryDark },
+  dayLabel: { fontSize: 12, fontFamily: Fonts.semiBold, color: Colors.textTertiary },
+  dayLabelActive: { color: Colors.primaryDark, fontFamily: Fonts.bold },
 });
 
 export default function HistoryScreen() {
@@ -116,7 +156,6 @@ export default function HistoryScreen() {
 
   const load = useCallback(async () => {
     if (dbState !== 'ready') return;
-    setLoading(true);
     const [stats, weight] = await Promise.all([getWeekStats(), getSetting('weight_kg')]);
     const g = calculerObjectifQuotidien(weight);
     setGoal(g);
@@ -139,31 +178,44 @@ export default function HistoryScreen() {
     setLoading(false);
   }, [dbState]);
 
+  // Async data load: every setState happens after an await (post-paint), the
+  // sync-setState rule just can't see through the async boundary.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
   if (loading) return (
     <View style={styles.center}>
-      <ActivityIndicator color="#0B3D5C" />
+      <ActivityIndicator color={Colors.primaryDark} />
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <View style={[styles.safeArea, { paddingTop: insets.top + 16 }]}>
-        <Text style={styles.screenTitle}>Ta régularité</Text>
+      <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + TabBarHeight + 12 }]}>
+        <View style={styles.header}>
+          <ScreenHeader title="Ta régularité" subtitle="7 derniers jours" />
+        </View>
 
         {/* Two stat cards */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Text style={styles.statValue}>{streak}</Text>
-            <Text style={styles.statLabel}>série en cours</Text>
+            <View style={styles.statIconRow}>
+              <Flame size={15} color={Colors.accent} strokeWidth={2.4} />
+              <Text style={styles.statLabel}>série en cours</Text>
+            </View>
+            <AnimatedNumber from={0} value={streak} style={styles.statValue} />
           </View>
           <View style={styles.statCard}>
-            <View style={styles.statValueRow}>
-              <Text style={styles.statValue}>{daysReached}</Text>
-              <Text style={styles.statValueSub}>/30</Text>
+            <View style={styles.statIconRow}>
+              <CalendarCheck size={15} color={Colors.secondaryBlue} strokeWidth={2.4} />
+              <Text style={styles.statLabel}>jours atteints</Text>
             </View>
-            <Text style={styles.statLabel}>jours atteints</Text>
+            <View style={styles.statValueRow}>
+              <AnimatedNumber from={0} value={daysReached} style={styles.statValue} />
+              {/* Stats are computed over the last 7 days — the label must
+                  not promise a month. */}
+              <Text style={styles.statValueSub}>/7</Text>
+            </View>
           </View>
         </View>
 
@@ -172,7 +224,10 @@ export default function HistoryScreen() {
 
         {/* Best streak row */}
         <View style={styles.bestRow}>
-          <Text style={styles.bestLabel}>Meilleure série</Text>
+          <View style={styles.statIconRow}>
+            <Trophy size={16} color={Colors.accent} strokeWidth={2.2} />
+            <Text style={styles.bestLabel}>Meilleure série</Text>
+          </View>
           <Text style={styles.bestValue}>{bestStreak} jours</Text>
         </View>
       </View>
@@ -181,48 +236,38 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F7F9' },
-  safeArea: { flex: 1, paddingHorizontal: 22, paddingBottom: 96 },
+  container: { flex: 1, backgroundColor: Colors.background },
+  safeArea: { flex: 1, paddingHorizontal: 22 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  screenTitle: {
-    fontFamily: Fonts.bold,
-    fontSize: 26,
-    letterSpacing: -0.5,
-    color: '#0C1C26',
-    marginBottom: 20,
-  },
+  header: { marginBottom: 20 },
   statsRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
   statCard: {
     flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 22,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
     padding: 18,
     paddingHorizontal: 16,
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 4,
+    gap: 8,
+    ...Shadow.medium,
   },
+  statIconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  statValue: { fontFamily: Fonts.bold, fontSize: 34, color: '#0B3D5C', lineHeight: 38 },
-  statValueSub: { fontSize: 18, color: '#9DAAB2', fontFamily: Fonts.medium },
-  statLabel: { fontSize: 13, color: '#5C6F7A', marginTop: 6 },
+  statValue: { fontFamily: Fonts.bold, fontSize: 34, color: Colors.primaryDark, lineHeight: 38 },
+  statValueSub: { fontSize: 18, color: Colors.textTertiary, fontFamily: Fonts.medium },
+  statLabel: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textSecondary },
   bestRow: {
     marginTop: 16,
-    backgroundColor: '#fff',
-    borderRadius: 22,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
     padding: 18,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 4,
+    ...Shadow.medium,
   },
-  bestLabel: { fontSize: 15, color: '#1E2F38' },
-  bestValue: { fontFamily: Fonts.bold, fontSize: 18, color: '#0B3D5C' },
+  bestLabel: { fontFamily: Fonts.regular, fontSize: 15, color: Colors.textPrimary },
+  bestValue: { fontFamily: Fonts.bold, fontSize: 18, color: Colors.primaryDark },
 });

@@ -13,6 +13,7 @@ import { RevenueCatProvider } from '@/providers/RevenueCatProvider';
 import { useNotificationRouter } from '@/hooks/useNotifications';
 import { setupNotificationChannel } from '@/services/notifications';
 import { useBlockerSetup } from '@/hooks/useBlocker';
+import { useEntitlementEnforcement } from '@/hooks/useEntitlementEnforcement';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,6 +27,7 @@ function RootContent() {
   });
   useNotificationRouter();
   useBlockerSetup();
+  useEntitlementEnforcement();
 
   useEffect(() => {
     void setupNotificationChannel();
@@ -50,7 +52,11 @@ function RootContent() {
         options={{
           presentation: 'formSheet',
           sheetGrabberVisible: true,
-          sheetAllowedDetents: [0.5],
+          // Initial guess only — the screen measures its content and calls
+          // setOptions with the exact detent, so the sheet hugs the content
+          // while staying attached to the bottom edge ('fitToContents'
+          // floats the sheet above the safe area, leaving a water strip).
+          sheetAllowedDetents: [0.45],
           headerShown: false,
         }}
       />

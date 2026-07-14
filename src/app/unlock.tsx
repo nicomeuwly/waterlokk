@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Dimensions } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, StatusBar, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
+import { Lock, Sun, Check } from 'lucide-react-native';
 import { WaterLevel } from '@/components/WaterLevel';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { calculerDose } from '@/core/dose';
 import type { Ressenti } from '@/core/types';
 import { getSetting } from '@/data/settings';
@@ -13,34 +16,16 @@ import { getCurrentTemperature } from '@/services/weather';
 import { useHydration } from '@/hooks/useHydration';
 import { unlockAfterDrinking } from '@/hooks/useBlocker';
 import { setReminderFired } from '@/stores/reminderStore';
-import { Fonts } from '@/theme';
+import { selectionTick, celebrate } from '@/lib/haptics';
+import { Colors, Fonts, Radius } from '@/theme';
 
 const { width: SW, height: SH } = Dimensions.get('window');
 
-type Stage = 'question' | 'dose';
+type Stage = 'question' | 'dose' | 'poured';
 
-function SunIcon() {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 16 16">
-      <Circle cx={8} cy={8} r={3.2} fill="#FFD27A" />
-      <Path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M2.9 2.9l1.1 1.1M12 12l1.1 1.1M13.1 2.9L12 4M4 12l-1.1 1.1" stroke="#FFD27A" strokeWidth={1.5} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function SmallLockIcon() {
-  return (
-    <Svg width={16} height={18} viewBox="0 0 16 18">
-      <Path d="M3.5 7V5a4.5 4.5 0 019 0v2" stroke="#07314A" strokeWidth={1.8} fill="none" strokeLinecap="round" />
-      <Path d="M2 7h12a1 1 0 011 1v8a1 1 0 01-1 1H2a1 1 0 01-1-1V8a1 1 0 011-1Z" fill="#07314A" opacity={0.9} />
-      <Circle cx={8} cy={12} r={1.4} fill="#fff" />
-    </Svg>
-  );
-}
-
-const RESSENTI_OPTIONS: Array<{ key: Ressenti; label: string }> = [
-  { key: 'ok',        label: 'Ça va' },
-  { key: 'chaud',     label: 'J\'ai chaud, un peu soif' },
+const RESSENTI_OPTIONS: { key: Ressenti; label: string }[] = [
+  { key: 'ok', label: 'Ça va' },
+  { key: 'chaud', label: "J'ai chaud, un peu soif" },
   { key: 'tres_soif', label: 'Très soif' },
 ];
 
@@ -52,12 +37,17 @@ export default function UnlockScreen() {
   const [dose, setDose] = useState(250);
   const [temperature, setTemperature] = useState<number | null>(null);
   const [selectedRessenti, setSelectedRessenti] = useState<Ressenti | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     getCurrentTemperature().then(setTemperature).catch(() => {});
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    };
   }, []);
 
   async function handleRessenti(ressenti: Ressenti) {
+    selectionTick();
     setSelectedRessenti(ressenti);
     const [weight, dejaBu, interval, sleepH, sleepM] = await Promise.all([
       getSetting('weight_kg'),
@@ -87,18 +77,22 @@ export default function UnlockScreen() {
     setStage('dose');
   }
 
+  // The pour is the ritual's climax: the water visibly rises behind the
+  // confirmation before the screen releases the phone.
   async function handleDrank() {
+    setStage('poured');
+    void celebrate();
     await addWater(dose, 'unlock');
     await unlockAfterDrinking();
     setReminderFired(false);
-    router.back();
+    closeTimer.current = setTimeout(() => router.back(), 1600);
   }
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      {/* Full-screen water background */}
+      {/* Full-screen night water */}
       <View style={StyleSheet.absoluteFill}>
         <WaterLevel pct={progressPct} width={SW} height={SH} />
       </View>
@@ -108,75 +102,101 @@ export default function UnlockScreen() {
 
       {/* Header — lock badge */}
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <Text style={styles.lockLabel}>🔒 TÉLÉPHONE VERROUILLÉ</Text>
-        <Text style={styles.lockSub}>Bois pour reprendre la main</Text>
+        <View style={styles.lockRow}>
+          <Lock size={13} color="rgba(255,255,255,0.55)" strokeWidth={2.4} />
+          <Text style={styles.lockLabel}>TÉLÉPHONE VERROUILLÉ</Text>
+        </View>
+        <Text style={styles.lockSub}>Une dose d’eau et tu reprends la main</Text>
       </View>
 
-      {stage === 'question' ? (
-        /* ── Question stage ── */
-        <View style={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+      {stage === 'question' && (
+        <Animated.View
+          exiting={FadeOut.duration(200)}
+          style={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        >
           <Text style={styles.question}>Comment tu te sens,{'\n'}là, maintenant ?</Text>
 
           <View style={styles.options}>
             {RESSENTI_OPTIONS.map((opt) => (
-              <TouchableOpacity
+              <PressableScale
                 key={opt.key}
-                onPress={() => handleRessenti(opt.key)}
+                onPress={() => void handleRessenti(opt.key)}
                 style={[
                   styles.optionBtn,
                   selectedRessenti === opt.key && styles.optionBtnActive,
                 ]}
                 accessibilityRole="radio"
                 accessibilityLabel={opt.label}
-                activeOpacity={0.78}
               >
                 <Text style={styles.optionLabel}>{opt.label}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </View>
 
           {temperature !== null && (
             <View style={styles.tempRow}>
-              <SunIcon />
+              <Sun size={15} color="#FFD27A" strokeWidth={2.2} />
               <Text style={styles.tempText}>Il fait {Math.round(temperature)}°C actuellement</Text>
             </View>
           )}
-        </View>
-      ) : (
-        /* ── Dose stage ── */
-        <View style={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+        </Animated.View>
+      )}
+
+      {stage === 'dose' && (
+        <Animated.View
+          entering={FadeInDown.duration(350)}
+          exiting={FadeOut.duration(200)}
+          style={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        >
           <View style={styles.doseCenter}>
             <Text style={styles.doseEyebrow}>DOSE RECOMMANDÉE</Text>
             <View style={styles.doseRow}>
-              <Text style={styles.doseNumber}>{dose}</Text>
+              <AnimatedNumber from={0} value={dose} style={styles.doseNumber} duration={800} />
               <Text style={styles.doseUnit}>ml</Text>
             </View>
-            <Text style={styles.doseSub}>Pile ce qu'il te faut pour rester dans le rythme.</Text>
+            <Text style={styles.doseSub}>{"Pile ce qu'il te faut pour rester dans le rythme."}</Text>
           </View>
 
-          <TouchableOpacity
-            onPress={handleDrank}
+          <PressableScale
+            onPress={() => void handleDrank()}
             style={styles.drankBtn}
             accessibilityRole="button"
             accessibilityLabel="J'ai bu"
-            activeOpacity={0.88}
           >
-            <SmallLockIcon />
-            <Text style={styles.drankBtnText}>J'ai bu</Text>
-          </TouchableOpacity>
-        </View>
+            <Lock size={17} color={Colors.waterDeep} strokeWidth={2.4} />
+            <Text style={styles.drankBtnText}>{"J'ai bu"}</Text>
+          </PressableScale>
+        </Animated.View>
+      )}
+
+      {stage === 'poured' && (
+        <Animated.View
+          entering={FadeInDown.duration(400)}
+          style={[styles.content, styles.pouredContent, { paddingBottom: insets.bottom + 24 }]}
+        >
+          <View style={styles.pouredBadge}>
+            <Check size={34} color={Colors.white} strokeWidth={3} />
+          </View>
+          <Text style={styles.pouredTitle}>+{dose} ml</Text>
+          <Text style={styles.pouredSub}>Santé ! Ton téléphone est de retour.</Text>
+        </Animated.View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#07314A' },
-  overlay: { backgroundColor: 'rgba(7,20,30,0.38)' },
+  container: { flex: 1, backgroundColor: Colors.waterDeep },
+  overlay: { backgroundColor: Colors.nightOverlay },
   header: {
     alignItems: 'center',
     paddingHorizontal: 26,
     gap: 6,
+  },
+  lockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   lockLabel: {
     fontFamily: Fonts.bold,
@@ -199,7 +219,7 @@ const styles = StyleSheet.create({
   question: {
     fontFamily: Fonts.bold,
     fontSize: 32,
-    color: '#fff',
+    color: Colors.white,
     textAlign: 'center',
     letterSpacing: -0.6,
     lineHeight: 38,
@@ -209,7 +229,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 20,
     backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 20,
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
@@ -221,7 +242,7 @@ const styles = StyleSheet.create({
   optionLabel: {
     fontFamily: Fonts.semiBold,
     fontSize: 17,
-    color: '#fff',
+    color: Colors.white,
     textAlign: 'center',
   },
   tempRow: {
@@ -258,7 +279,7 @@ const styles = StyleSheet.create({
   doseNumber: {
     fontFamily: Fonts.bold,
     fontSize: 96,
-    color: '#fff',
+    color: Colors.white,
     letterSpacing: -4,
     lineHeight: 104,
   },
@@ -282,8 +303,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     height: 60,
-    backgroundColor: '#fff',
-    borderRadius: 18,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.18,
@@ -293,6 +315,34 @@ const styles = StyleSheet.create({
   drankBtnText: {
     fontFamily: Fonts.bold,
     fontSize: 18,
-    color: '#07314A',
+    color: Colors.waterDeep,
+  },
+  // Poured stage — the water rises behind this while it shows
+  pouredContent: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 14,
+  },
+  pouredBadge: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pouredTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: 44,
+    letterSpacing: -1.5,
+    color: Colors.white,
+  },
+  pouredSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.6)',
+    textAlign: 'center',
   },
 });

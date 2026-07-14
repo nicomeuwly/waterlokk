@@ -1,13 +1,14 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, type LayoutChangeEvent } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { WaterLevel } from '@/components/WaterLevel';
+import { Button } from '@/components/Button';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { getSetting } from '@/data/settings';
 import { calculerObjectifQuotidien } from '@/core/hydration';
-import { Fonts } from '@/theme';
-
-function fmt(n: number) { return n.toLocaleString('fr-FR').replace(/ /g, ' '); }
+import { Colors, Fonts, Motion } from '@/theme';
 
 export default function GoalRevealScreen() {
   const insets = useSafeAreaInsets();
@@ -17,7 +18,7 @@ export default function GoalRevealScreen() {
   const [intervalLabel, setIntervalLabel] = useState('1 h');
   const [wakeStr, setWakeStr] = useState('08:00');
   const [containerSize, setContainerSize] = useState({ w: 330, h: 280 });
-  const scale = useRef(new Animated.Value(0.85)).current;
+  const scale = useSharedValue(0.85);
 
   useEffect(() => {
     void (async () => {
@@ -35,22 +36,19 @@ export default function GoalRevealScreen() {
       setWakeStr(String(wakeH).padStart(2, '0') + ':00');
     })();
 
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      tension: 60,
-      friction: 7,
-    }).start();
+    scale.value = withSpring(1, Motion.spring.gentle);
   }, [scale]);
+
+  const revealStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
     <View style={styles.container}>
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
         <Text style={styles.eyebrow}>TON RITUEL EST PRÊT</Text>
-        <Text style={styles.title}>On y est. Voici ta journée d'hydratation.</Text>
+        <Text style={styles.title}>{"On y est. Voici ta journée d'hydratation."}</Text>
 
         <Animated.View
-          style={[styles.waterContainer, { transform: [{ scale }] }]}
+          style={[styles.waterContainer, revealStyle]}
           onLayout={(e: LayoutChangeEvent) => {
             const { width: w, height: h } = e.nativeEvent.layout;
             setContainerSize({ w, h });
@@ -61,7 +59,7 @@ export default function GoalRevealScreen() {
             <View style={styles.goalCard}>
               <Text style={styles.goalCardLabel}>OBJECTIF QUOTIDIEN</Text>
               <View style={styles.goalCardRow}>
-                <Text style={styles.goalNumber}>{fmt(goal)}</Text>
+                <AnimatedNumber from={0} value={goal} style={styles.goalNumber} duration={900} />
                 <Text style={styles.goalUnit}>ml</Text>
               </View>
             </View>
@@ -83,15 +81,7 @@ export default function GoalRevealScreen() {
           </View>
         </View>
 
-        <TouchableOpacity
-          onPress={() => router.push('/onboarding/paywall')}
-          style={styles.btn}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Continuer"
-        >
-          <Text style={styles.btnText}>Continuer</Text>
-        </TouchableOpacity>
+        <Button label="Continuer" onPress={() => router.push('/onboarding/paywall')} />
       </View>
     </View>
   );
@@ -143,17 +133,6 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 3,
   },
-  metricValue: { fontFamily: Fonts.bold, fontSize: 22, color: '#0B3D5C', lineHeight: 26 },
-  metricLabel: { fontSize: 12.5, color: '#5C6F7A', marginTop: 5 },
-  btn: {
-    width: '100%', height: 58, borderRadius: 18,
-    backgroundColor: '#0B3D5C',
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
-    elevation: 8,
-  },
-  btnText: { color: '#fff', fontFamily: Fonts.bold, fontSize: 17 },
+  metricValue: { fontFamily: Fonts.bold, fontSize: 22, color: Colors.primaryDark, lineHeight: 26 },
+  metricLabel: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textSecondary, marginTop: 5 },
 });

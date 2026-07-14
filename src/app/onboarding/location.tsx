@@ -1,31 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Circle, G } from 'react-native-svg';
+import { MapPin, Sun } from 'lucide-react-native';
 import { OnboardingHeader } from '@/components/OnboardingHeader';
+import { Button } from '@/components/Button';
 import { getCurrentTemperature } from '@/services/weather';
-import { Fonts } from '@/theme';
-
-function LocationIcon() {
-  return (
-    <Svg width={30} height={34} viewBox="0 0 30 34">
-      <Path d="M15 2a11 11 0 00-11 11c0 7.5 11 19 11 19s11-11.5 11-19A11 11 0 0015 2Z" fill="#fff" />
-      <Circle cx={15} cy={13} r={4.2} fill="#0B3D5C" />
-    </Svg>
-  );
-}
-
-function SunIcon() {
-  return (
-    <Svg width={22} height={22} viewBox="0 0 16 16">
-      <Circle cx={8} cy={8} r={3.6} fill="#DE9A2F" />
-      <G stroke="#DE9A2F" strokeWidth={1.7} strokeLinecap="round">
-        <Path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M13 3l-1.4 1.4M4.4 11.6L3 13" />
-      </G>
-    </Svg>
-  );
-}
+import { Colors, Fonts } from '@/theme';
 
 export default function LocationScreen() {
   const insets = useSafeAreaInsets();
@@ -47,20 +28,20 @@ export default function LocationScreen() {
 
         <View style={styles.content}>
           <View style={styles.iconBadge}>
-            <LocationIcon />
+            <MapPin size={32} color={Colors.white} strokeWidth={2} />
           </View>
 
           <Text style={styles.title}>Adapte la dose à la météo.</Text>
           <Text style={styles.body}>
-            Avec ta position, WaterLokk ajuste tes doses les jours de chaleur — tu bois un peu plus quand il fait chaud, sans y penser.
+            Avec ta position, WaterLokk ajuste tes doses les jours de chaleur. Tu bois un peu plus quand il fait chaud, sans même y penser.
           </Text>
 
           <View style={styles.weatherCard}>
             <View style={styles.weatherIconBox}>
-              <SunIcon />
+              <Sun size={22} color={Colors.accent} strokeWidth={2.2} />
             </View>
             <View style={styles.weatherText}>
-              <Text style={styles.weatherCity}>Aujourd'hui près de chez toi</Text>
+              <Text style={styles.weatherCity}>{"Aujourd'hui près de chez toi"}</Text>
               <Text style={styles.weatherTemp}>28°C · journée chaude</Text>
             </View>
             <View style={styles.doseBadge}>
@@ -69,12 +50,8 @@ export default function LocationScreen() {
           </View>
         </View>
 
-        <TouchableOpacity onPress={handleEnable} style={styles.btn} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Autoriser la localisation">
-          <Text style={styles.btnText}>Autoriser la localisation</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Plus tard">
-          <Text style={styles.skipText}>Plus tard</Text>
-        </TouchableOpacity>
+        <Button label="Autoriser la localisation" onPress={() => void handleEnable()} />
+        <Button label="Plus tard" variant="ghost" onPress={handleSkip} style={styles.skipBtn} />
       </View>
     </View>
   );
@@ -94,8 +71,8 @@ const styles = StyleSheet.create({
     shadowRadius: 30,
     elevation: 8,
   },
-  title: { fontFamily: Fonts.bold, fontSize: 30, lineHeight: 33, letterSpacing: -0.7, color: '#0C1C26' },
-  body: { fontSize: 16.5, lineHeight: 26, color: '#42555F' },
+  title: { fontFamily: Fonts.bold, fontSize: 30, lineHeight: 33, letterSpacing: -0.7, color: Colors.textPrimary },
+  body: { fontFamily: Fonts.regular, fontSize: 16.5, lineHeight: 26, color: '#42555F' },
   weatherCard: {
     backgroundColor: '#fff',
     borderRadius: 20,
@@ -124,17 +101,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   doseBadgeText: { fontSize: 12.5, color: '#B26B16', fontFamily: Fonts.bold },
-  btn: {
-    width: '100%', height: 58, borderRadius: 18,
-    backgroundColor: '#0B3D5C',
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
-    elevation: 8,
-  },
-  btnText: { color: '#fff', fontFamily: Fonts.bold, fontSize: 17 },
-  skipBtn: { marginTop: 6, alignItems: 'center', padding: 14 },
-  skipText: { color: '#5C6F7A', fontSize: 15, fontFamily: Fonts.semiBold },
+  skipBtn: { marginTop: 6 },
 });

@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Slider from '@react-native-community/slider';
 import { OnboardingHeader } from '@/components/OnboardingHeader';
 import { WaterLevel } from '@/components/WaterLevel';
+import { Button } from '@/components/Button';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { setSetting } from '@/data/settings';
 import { calculerObjectifQuotidien } from '@/core/hydration';
-import { Fonts } from '@/theme';
-
-function fmt(n: number) {
-  return n.toLocaleString('fr-FR').replace(/ /g, ' ');
-}
+import { Colors, Fonts } from '@/theme';
 
 export default function WeightScreen() {
   const router = useRouter();
@@ -31,12 +29,12 @@ export default function WeightScreen() {
         <OnboardingHeader step={1} />
 
         <Text style={styles.title}>Quel est ton poids ?</Text>
-        <Text style={styles.subtitle}>On en déduit ton objectif d'hydratation quotidien.</Text>
+        <Text style={styles.subtitle}>{"On en déduit ton objectif d'hydratation quotidien."}</Text>
 
         <View style={styles.goalSection}>
           <Text style={styles.goalLabel}>OBJECTIF QUOTIDIEN</Text>
           <View style={styles.goalRow}>
-            <Text style={styles.goalNumber}>{fmt(goal)}</Text>
+            <AnimatedNumber value={goal} style={styles.goalNumber} duration={350} />
             <Text style={styles.goalUnit}>ml</Text>
           </View>
           <View style={styles.tubeWrapper}>
@@ -51,8 +49,8 @@ export default function WeightScreen() {
           </View>
           <Slider
             style={styles.slider}
-            minimumValue={40}
-            maximumValue={120}
+            minimumValue={30}
+            maximumValue={180}
             step={1}
             value={weight}
             onValueChange={(v: number) => setWeight(Math.round(v))}
@@ -62,30 +60,40 @@ export default function WeightScreen() {
             accessibilityLabel="Sélectionner ton poids en kilogrammes"
           />
           <View style={styles.sliderLabels}>
-            <Text style={styles.sliderLabel}>40</Text>
-            <Text style={styles.sliderLabel}>120</Text>
+            <Text style={styles.sliderLabel}>30</Text>
+            <Text style={styles.sliderLabel}>180</Text>
           </View>
         </View>
 
-        <TouchableOpacity onPress={handleNext} style={styles.btn} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Continuer">
-          <Text style={styles.btnText}>Continuer</Text>
-        </TouchableOpacity>
+        <Button label="Continuer" onPress={() => void handleNext()} style={styles.btn} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F7F9' },
+  container: { flex: 1, backgroundColor: Colors.background },
   inner: { flex: 1, paddingHorizontal: 24 },
-  title: { fontFamily: Fonts.bold, fontSize: 27, letterSpacing: -0.6, color: '#0C1C26' },
-  subtitle: { marginTop: 8, fontSize: 15.5, color: '#5C6F7A', lineHeight: 22 },
+  title: { fontFamily: Fonts.bold, fontSize: 27, letterSpacing: -0.6, color: Colors.textPrimary },
+  subtitle: { marginTop: 8, fontFamily: Fonts.regular, fontSize: 15.5, color: Colors.textSecondary, lineHeight: 22 },
   goalSection: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  goalLabel: { fontSize: 13, fontFamily: Fonts.bold, letterSpacing: 1.5, color: '#9DAAB2' },
+  goalLabel: { fontSize: 13, fontFamily: Fonts.bold, letterSpacing: 1.5, color: Colors.textTertiary },
   goalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  goalNumber: { fontFamily: Fonts.bold, fontSize: 64, letterSpacing: -2, color: '#0B3D5C', lineHeight: 68 },
-  goalUnit: { fontFamily: Fonts.medium, fontSize: 22, color: '#5C6F7A' },
-  tubeWrapper: { marginTop: 18, width: 120, height: 150, borderRadius: 24, overflow: 'hidden' },
+  goalNumber: { fontFamily: Fonts.bold, fontSize: 64, letterSpacing: -2, color: Colors.primaryDark, lineHeight: 68 },
+  goalUnit: { fontFamily: Fonts.medium, fontSize: 22, color: Colors.textSecondary },
+  // The vessel: a visible container so the water doesn't float in mid-air —
+  // same treatment as the goal-reveal recap.
+  tubeWrapper: {
+    marginTop: 18,
+    width: 120,
+    height: 150,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    backgroundColor: Colors.backgroundElement,
+    borderWidth: 1.5,
+    borderColor: 'rgba(11,61,92,0.07)',
+  },
   card: {
     backgroundColor: '#fff',
     borderRadius: 24,
@@ -103,19 +111,5 @@ const styles = StyleSheet.create({
   slider: { width: '100%' },
   sliderLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   sliderLabel: { fontSize: 12.5, color: '#9DAAB2', fontFamily: Fonts.semiBold },
-  btn: {
-    marginTop: 18,
-    width: '100%',
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: '#0B3D5C',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
-    elevation: 8,
-  },
-  btnText: { color: '#fff', fontFamily: Fonts.bold, fontSize: 17 },
+  btn: { marginTop: 18 },
 });

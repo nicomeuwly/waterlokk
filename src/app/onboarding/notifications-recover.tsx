@@ -1,10 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, StyleSheet, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WaterLevel } from '@/components/WaterLevel';
+import { Button } from '@/components/Button';
+import { OnboardingHeader } from '@/components/OnboardingHeader';
 import { requestPermissions, canAskAgain, scheduleReminders } from '@/services/notifications';
 import { setSetting } from '@/data/settings';
+import { Colors, Fonts } from '@/theme';
 
 export default function NotificationsRecoverScreen() {
   const insets = useSafeAreaInsets();
@@ -21,18 +24,22 @@ export default function NotificationsRecoverScreen() {
       await setSetting('notifications_enabled', true);
       await scheduleReminders();
     }
-    router.push('/onboarding/goal-reveal');
+    // Screen Time comes next whatever the answer — skipping it here left the
+    // app-lock permission never requested for users who declined the first
+    // notification prompt.
+    router.push('/onboarding/screen-time');
   }
 
   function handleSkip() {
-    router.push('/onboarding/goal-reveal');
+    router.push('/onboarding/screen-time');
   }
 
   return (
     <View style={styles.container}>
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
+        <OnboardingHeader step={5} />
         <View style={styles.content}>
-          <Text style={styles.title}>Sans rappels, le rituel s'éteint.</Text>
+          <Text style={styles.title}>{"Sans rappels, le rituel s'éteint."}</Text>
           <Text style={styles.body}>Voici ce que ça change, concrètement, sur une semaine type.</Text>
 
           <View style={styles.compRow}>
@@ -62,12 +69,8 @@ export default function NotificationsRecoverScreen() {
           </View>
         </View>
 
-        <TouchableOpacity onPress={handleActivate} style={styles.btn} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Activer finalement">
-          <Text style={styles.btnText}>Activer finalement</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Continuer sans rappels">
-          <Text style={styles.skipText}>Continuer sans rappels</Text>
-        </TouchableOpacity>
+        <Button label="Activer finalement" onPress={() => void handleActivate()} />
+        <Button label="Continuer sans rappels" variant="ghost" onPress={handleSkip} style={styles.skipBtn} />
       </View>
     </View>
   );
@@ -77,8 +80,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F3F7F9' },
   safeArea: { flex: 1, paddingHorizontal: 28 },
   content: { flex: 1, justifyContent: 'center', gap: 28 },
-  title: { fontWeight: '700', fontSize: 30, lineHeight: 33, letterSpacing: -0.7, color: '#0C1C26' },
-  body: { fontSize: 16, lineHeight: 24, color: '#42555F' },
+  title: { fontFamily: Fonts.bold, fontSize: 30, lineHeight: 33, letterSpacing: -0.7, color: Colors.textPrimary },
+  body: { fontFamily: Fonts.regular, fontSize: 16, lineHeight: 24, color: '#42555F' },
   compRow: { flexDirection: 'row', gap: 14 },
   compCard: {
     flex: 1,
@@ -93,23 +96,21 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 4,
   },
-  tube: { width: 46, height: 62, borderRadius: 14, overflow: 'hidden', marginBottom: 12 },
-  compLabel: { fontSize: 13.5, fontWeight: '600', color: '#5C6F7A' },
-  compStatRow: { flexDirection: 'row', alignItems: 'baseline', gap: 0 },
-  compStat: { fontWeight: '700', fontSize: 26, color: '#0B3D5C' },
-  compStatSub: { fontSize: 16, color: '#9DAAB2' },
-  compNote: { fontSize: 13, color: '#9DAAB2', marginTop: 2 },
-  btn: {
-    width: '100%', height: 58, borderRadius: 18,
-    backgroundColor: '#0B3D5C',
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
-    elevation: 8,
+  tube: {
+    width: 46,
+    height: 62,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    marginBottom: 12,
+    backgroundColor: Colors.backgroundElement,
+    borderWidth: 1,
+    borderColor: 'rgba(11,61,92,0.07)',
   },
-  btnText: { color: '#fff', fontWeight: '700', fontSize: 17 },
-  skipBtn: { marginTop: 6, alignItems: 'center', padding: 14 },
-  skipText: { color: '#5C6F7A', fontSize: 15, fontWeight: '600' },
+  compLabel: { fontSize: 13.5, fontFamily: Fonts.semiBold, color: Colors.textSecondary },
+  compStatRow: { flexDirection: 'row', alignItems: 'baseline', gap: 0 },
+  compStat: { fontFamily: Fonts.bold, fontSize: 26, color: Colors.primaryDark },
+  compStatSub: { fontFamily: Fonts.regular, fontSize: 16, color: Colors.textTertiary },
+  compNote: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textTertiary, marginTop: 2 },
+  skipBtn: { marginTop: 6 },
 });

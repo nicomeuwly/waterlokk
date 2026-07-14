@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OnboardingHeader } from '@/components/OnboardingHeader';
+import { Button } from '@/components/Button';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { setSetting, getSetting } from '@/data/settings';
-import { Fonts } from '@/theme';
+import { selectionTick } from '@/lib/haptics';
+import { Colors, Fonts } from '@/theme';
 
 const OPTIONS = [
   { label: 'Toutes les 1 h', sublabel: 'le plus régulier', value: 60 },
@@ -12,18 +15,37 @@ const OPTIONS = [
   { label: 'Toutes les 2 h', sublabel: 'discret', value: 120 },
 ];
 
+function fmtHM(totalMin: number): string {
+  const h = Math.floor(totalMin / 60) % 24;
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export default function IntervalScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [selected, setSelected] = useState(90);
+  // Real active window, saved on the previous (schedule) screen.
+  const [range, setRange] = useState({ wake: 8 * 60, sleep: 22 * 60 });
+
+  useEffect(() => {
+    void (async () => {
+      const [wH, wM, sH, sM] = await Promise.all([
+        getSetting('wake_hour'),
+        getSetting('wake_minute'),
+        getSetting('sleep_hour'),
+        getSetting('sleep_minute'),
+      ]);
+      setRange({ wake: wH * 60 + (wM ?? 0), sleep: sH * 60 + (sM ?? 0) });
+    })();
+  }, []);
 
   async function handleNext() {
     await setSetting('interval_min', selected);
-    const [wakeH, sleepH] = await Promise.all([getSetting('wake_hour'), getSetting('sleep_hour')]);
     router.push('/onboarding/location');
   }
 
-  const activeMin = Math.max(60, (22 - 8) * 60);
+  const activeMin = Math.max(60, range.sleep - range.wake);
   const reminders = Math.max(1, Math.floor(activeMin / selected));
 
   return (
@@ -32,18 +54,22 @@ export default function IntervalScreen() {
         <OnboardingHeader step={3} />
 
         <Text style={styles.title}>À quelle fréquence ?</Text>
-        <Text style={styles.subtitle}>À intervalle régulier, ton téléphone se verrouille jusqu'à ce que tu boives.</Text>
+        <Text style={styles.subtitle}>{"À intervalle régulier, ton téléphone se verrouille jusqu'à ce que tu boives."}</Text>
 
         <View style={styles.options}>
           {OPTIONS.map((opt) => {
             const isActive = opt.value === selected;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={opt.value}
-                onPress={() => setSelected(opt.value)}
+                onPress={() => {
+                  selectionTick();
+                  setSelected(opt.value);
+                }}
+                scaleTo={0.98}
                 style={[
                   styles.option,
-                  { backgroundColor: isActive ? '#E3EFF2' : '#FFFFFF', borderColor: isActive ? '#0B3D5C' : '#EBF0F2' },
+                  { backgroundColor: isActive ? '#E3EFF2' : Colors.white, borderColor: isActive ? Colors.primaryDark : Colors.border },
                 ]}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: isActive }}
@@ -51,18 +77,17 @@ export default function IntervalScreen() {
               >
                 <Text style={styles.optLabel}>{opt.label}</Text>
                 <Text style={styles.optSub}>{opt.sublabel}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </View>
 
         <Text style={styles.info}>
-          Soit <Text style={styles.infoBold}>≈ {reminders} rappels</Text> par jour
+          Soit <Text style={styles.infoBold}>≈ {reminders} rappels</Text> entre{' '}
+          <Text style={styles.infoBold}>{fmtHM(range.wake)}</Text> et <Text style={styles.infoBold}>{fmtHM(range.sleep)}</Text>
         </Text>
 
-        <TouchableOpacity onPress={handleNext} style={styles.btn} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Continuer">
-          <Text style={styles.btnText}>Continuer</Text>
-        </TouchableOpacity>
+        <Button label="Continuer" onPress={() => void handleNext()} />
       </View>
     </View>
   );
@@ -83,22 +108,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 2,
   },
-  optLabel: { fontFamily: Fonts.bold, fontSize: 20, color: '#0C1C26' },
-  optSub: { fontSize: 14, color: '#5C6F7A', fontFamily: Fonts.semiBold },
-  info: { textAlign: 'center', fontSize: 15, color: '#5C6F7A', marginBottom: 18 },
-  infoBold: { fontFamily: Fonts.bold, color: '#0B3D5C' },
-  btn: {
-    width: '100%',
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: '#0B3D5C',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0B3D5C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 26,
-    elevation: 8,
-  },
-  btnText: { color: '#fff', fontFamily: Fonts.bold, fontSize: 17 },
+  optLabel: { fontFamily: Fonts.bold, fontSize: 20, color: Colors.textPrimary },
+  optSub: { fontSize: 14, color: Colors.textSecondary, fontFamily: Fonts.semiBold },
+  info: { fontFamily: Fonts.regular, textAlign: 'center', fontSize: 15, color: Colors.textSecondary, marginBottom: 18 },
+  infoBold: { fontFamily: Fonts.bold, color: Colors.primaryDark },
 });

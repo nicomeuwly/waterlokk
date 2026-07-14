@@ -22,6 +22,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         'WaterLokk utilise ta localisation pour adapter ta dose à la température.',
       NSUserNotificationUsageDescription:
         'WaterLokk t\'envoie des rappels pour boire à intervalles réguliers.',
+      // No custom encryption — skips the export-compliance question on every
+      // TestFlight upload.
+      ITSAppUsesNonExemptEncryption: false,
     },
   },
   android: {
@@ -89,8 +92,27 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ios: {
           appGroup: 'group.com.nicomeuwly.waterlokk.blocker',
           shield: {
-            title: 'Temps de boire 💧',
+            title: "À l'eau, c'est l'heure 💧",
+            subtitle: '{appName} attendra que tu aies bu.',
+            primaryButtonLabel: 'Boire ma dose',
+            secondaryButtonLabel: 'Pas maintenant',
             primaryButtonColor: '#0B3D5C',
+            titleColor: '#FFFFFF',
+            subtitleColor: '#B8CDD9',
+            backgroundColor: '#07314A',
+            backgroundBlurStyle: null,
+            // Transitional shield shown if a blocked app is reopened while
+            // the temporary unlock is still propagating.
+            tempUnlockTitle: 'C’est tout bon !',
+            tempUnlockSubtitle: 'Ta pause s’active. Réessaie dans une seconde.',
+            tempUnlockButtonLabel: 'OK',
+          },
+          // iOS forbids extensions from launching apps: tapping "Boire ma
+          // dose" on the shield posts this notification, and tapping IT
+          // opens WaterLokk on /unlock. This copy is the bridge.
+          notification: {
+            title: 'Ta dose t’attend 💧',
+            body: 'Touche ici : tu bois, tout se débloque.',
           },
         },
       },

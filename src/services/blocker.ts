@@ -56,7 +56,7 @@ export function openBlockerUsageStatsSettings(): void {
 function setupAndroidOverlay(): void {
   try {
     getBlocker().configureAndroid({
-      overlayTitle: 'Temps de boire 💧',
+      overlayTitle: "À l'eau, c'est l'heure 💧",
       overlayText: 'Ouvre WaterLokk et bois ta dose pour reprendre la main.',
       overlayBackgroundColor: '#07314A',
       overlayTitleColor: '#FFFFFF',
@@ -66,8 +66,94 @@ function setupAndroidOverlay(): void {
       overlayTitleBold: true,
       overlayPadding: 36,
       notificationTitle: 'WaterLokk',
-      notificationText: 'Bois ta dose pour débloquer tes apps.',
+      notificationText: 'Ta dose t’attend. Bois pour débloquer tes apps.',
     });
+  } catch {}
+}
+
+// ─── iOS app selection & persistent block window ─────────────────────────────
+//
+// iOS never runs JS when a background notification fires, so "activate the
+// lock on notification receipt" cannot work. The reliable model is inverted:
+// the selected apps are shielded natively during the whole active window
+// (DeviceActivity schedule), and drinking grants a temporary unlock until the
+// next reminder — the shield then re-applies natively, app running or not.
+
+/**
+ * Present the system FamilyActivityPicker and persist the selection as the
+ * block configuration, scoped to the active window [wakeHour, sleepHour].
+ * Returns the number of selected items (0 = user picked nothing).
+ */
+export async function pickAndConfigureBlockedApps(wakeHour: number, sleepHour: number): Promise<number> {
+  if (Platform.OS !== 'ios') return 0;
+  try {
+    const b = getBlocker();
+    const items = await b.presentFamilyActivityPicker();
+    if (items.length === 0) return 0;
+    await b.setBlockConfiguration({
+      blockedItems: items,
+      isActive: true,
+      schedule: {
+        intervalStart: wakeHour,
+        intervalEnd: sleepHour,
+        repeats: true,
+        warningTime: 5,
+      },
+    });
+    return items.length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Number of apps/categories currently configured for blocking (iOS). */
+export function getBlockedItemsCount(): number {
+  if (Platform.OS !== 'ios') return 0;
+  try {
+    return getBlocker().getBlockConfiguration()?.blockedItems.length ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Re-scope the existing block configuration when the active window changes. */
+export async function updateBlockerSchedule(wakeHour: number, sleepHour: number): Promise<void> {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const b = getBlocker();
+    const config = b.getBlockConfiguration();
+    if (!config || config.blockedItems.length === 0) return;
+    await b.setBlockConfiguration({
+      ...config,
+      schedule: {
+        intervalStart: wakeHour,
+        intervalEnd: sleepHour,
+        repeats: true,
+        warningTime: 5,
+      },
+    });
+  } catch {}
+}
+
+/** Suspend all blocking (entitlement lapsed) without losing the selection. */
+export async function suspendBlocking(): Promise<void> {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const b = getBlocker();
+    const config = b.getBlockConfiguration();
+    if (!config) return;
+    await b.setBlockConfiguration({ ...config, isActive: false });
+  } catch {}
+}
+
+/** Resume blocking with the stored selection (entitlement regained). */
+export async function resumeBlocking(): Promise<void> {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const b = getBlocker();
+    const config = b.getBlockConfiguration();
+    if (!config || config.blockedItems.length === 0) return;
+    await b.setBlockConfiguration({ ...config, isActive: true });
   } catch {}
 }
 

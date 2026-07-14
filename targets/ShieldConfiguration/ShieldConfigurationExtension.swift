@@ -7,20 +7,20 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   private let appGroupIdentifier = "group.com.nicomeuwly.waterlokk.blocker"
 
   // All values below are replaced by the config plugin at prebuild time
-  private let shieldTitle = "Temps de boire 💧"
-  private let shieldSubtitle = "{appName} is blocked."
-  private let shieldPrimaryButtonLabel = "Earn Free Time"
-  private let shieldSecondaryButtonLabel = "Not now"
+  private let shieldTitle = "À l'eau, c'est l'heure 💧"
+  private let shieldSubtitle = "{appName} attendra que tu aies bu."
+  private let shieldPrimaryButtonLabel = "Boire ma dose"
+  private let shieldSecondaryButtonLabel = "Pas maintenant"
   // Temporary-unlock state copy — shown briefly while ManagedSettings clears
   // after a successful unlock. Configurable via plugin options.
-  private let shieldTempUnlockTitle = "Almost there!"
-  private let shieldTempUnlockSubtitle = "Your free time is loading. Try again in a moment."
+  private let shieldTempUnlockTitle = "C’est tout bon !"
+  private let shieldTempUnlockSubtitle = "Ta pause s’active. Réessaie dans une seconde."
   private let shieldTempUnlockButtonLabel = "OK"
   private let shieldPrimaryButtonColor = UIColor(red: 0.043, green: 0.239, blue: 0.361, alpha: 1.0)
-  private let shieldBackgroundColor: UIColor? = nil
-  private let shieldBlurStyle: UIBlurEffect.Style? = .systemThickMaterial
-  private let shieldTitleColor = UIColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 1.0)
-  private let shieldSubtitleColor = UIColor(red: 0.451, green: 0.451, blue: 0.451, alpha: 1.0)
+  private let shieldBackgroundColor: UIColor? = UIColor(red: 0.027, green: 0.192, blue: 0.290, alpha: 1.0)
+  private let shieldBlurStyle: UIBlurEffect.Style? = nil
+  private let shieldTitleColor = UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0)
+  private let shieldSubtitleColor = UIColor(red: 0.722, green: 0.804, blue: 0.851, alpha: 1.0)
 
   private var mascotIcon: UIImage? {
     let bundle = Bundle(for: type(of: self))
@@ -126,7 +126,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   }
 
   override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
-    makeConfig(appName: category.localizedDisplayName ?? "This category")
+    // Prefer the concrete app name over its category: "Instagram attendra…"
+    // reads right, "Réseaux sociaux attendra…" doesn't.
+    makeConfig(appName: application.localizedDisplayName ?? category.localizedDisplayName ?? "This app")
   }
 
   override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {

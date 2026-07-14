@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect } from 'react';
 import { Platform, Linking, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -62,10 +62,13 @@ export async function activateBlockerLock(): Promise<void> {
 
 /**
  * Called from the unlock screen after the user confirms they drank water.
- * Temporarily unlocks for 60 minutes (one reminder interval at max), then auto-relocks.
+ * Temporarily unlocks until the next reminder (the user's chosen interval),
+ * then the native DeviceActivity monitor re-applies the shield on its own.
  */
 export async function unlockAfterDrinking(): Promise<void> {
-  await temporarilyUnlockAfterDrinking(60);
+  const { getSetting } = await import('@/data/settings');
+  const intervalMin = await getSetting('interval_min').catch(() => 60);
+  await temporarilyUnlockAfterDrinking(intervalMin || 60);
 }
 
 /**

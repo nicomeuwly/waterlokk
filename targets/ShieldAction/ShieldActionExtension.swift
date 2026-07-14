@@ -14,8 +14,8 @@ class ShieldActionExtension: ShieldActionDelegate {
   // Notification copy + behavior — configurable via plugin options so apps
   // can localize without forking. Defaults preserve the original English
   // copy and the icon attachment.
-  private let notificationTitle = "App Blocker"
-  private let notificationBody = "Tap to return to the app and complete the unlock challenge."
+  private let notificationTitle = "Ta dose t’attend 💧"
+  private let notificationBody = "Touche ici : tu bois, tout se débloque."
   private let notificationAttachIcon = true
 
   override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {

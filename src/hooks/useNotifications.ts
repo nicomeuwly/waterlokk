@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { addNotificationResponseListener, setupNotificationChannel } from '@/services/notifications';
-import { activateBlockerLock } from '@/hooks/useBlocker';
+import { activateBlockerLockIfInactive } from '@/hooks/useBlocker';
 import { setReminderFired } from '@/stores/reminderStore';
 
 export function useNotificationRouter(): void {
@@ -15,11 +15,18 @@ export function useNotificationRouter(): void {
 
     void setupNotificationChannel();
 
-    // Activate the app blocker and unlock the reminder screen when a notification fires
+    // Activate the app blocker and unlock the reminder screen when a notification fires.
+    //
+    // The shield is only (re)activated when it isn't already up. Calling
+    // activateBlockerLock() unconditionally makes the native extension post its
+    // own "Boire ma dose" bridge notification on top of the hydration reminder
+    // that just fired — two notifications, two different bodies, same minute.
+    // See app.config.ts (expo-app-blocker `notification`) for why that bridge
+    // notification exists and must stay.
     const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
       const route = notification.request.content.data?.route as string | undefined;
       if (route === '/unlock') {
-        void activateBlockerLock();
+        void activateBlockerLockIfInactive();
         setReminderFired(true);
       }
     });

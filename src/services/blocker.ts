@@ -180,6 +180,24 @@ export async function activateLock(): Promise<void> {
 }
 
 /**
+ * Whether the iOS shield is already applied.
+ *
+ * Used to avoid re-activating an already-active shield: each activation makes
+ * the native extension post its "Boire ma dose" bridge notification, which
+ * would double up with the hydration reminder that triggered it.
+ * Android has no equivalent stored configuration — the monitoring service is
+ * idempotent there, so this reports false and callers just re-activate.
+ */
+export function isLockActive(): boolean {
+  if (Platform.OS !== 'ios') return false;
+  try {
+    return getBlocker().getBlockConfiguration()?.isActive ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Deactivate the blocker after the user drinks.
  * Uses temporaryUnlock so the next reminder automatically re-activates.
  */

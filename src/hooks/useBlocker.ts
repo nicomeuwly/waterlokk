@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import {
   getBlockerPermissionStatus,
   activateLock,
+  isLockActive,
   temporarilyUnlockAfterDrinking,
   addShieldUnlockListener,
   consumePendingUnlock,
@@ -58,6 +59,19 @@ export async function activateBlockerLock(): Promise<void> {
   const { allGranted } = await getBlockerPermissionStatus();
   if (!allGranted) return; // silently skip if permissions weren't granted
   await activateLock();
+}
+
+/**
+ * Same as activateBlockerLock, but a no-op when the shield is already up.
+ *
+ * This is what the hydration reminder listener must use: re-activating an
+ * already-active shield makes the native extension post its "Boire ma dose"
+ * bridge notification, so the user receives two notifications with different
+ * bodies at the same minute.
+ */
+export async function activateBlockerLockIfInactive(): Promise<void> {
+  if (isLockActive()) return;
+  await activateBlockerLock();
 }
 
 /**

@@ -103,21 +103,40 @@ export function WaterLevel({ pct, width = SCREEN_WIDTH, height = 260, paused = f
     prevPct.current = pct;
   }, [pct, safePct, level, disturbance]);
 
+  // Restart the loops from the current phase rather than from 0, so resuming
+  // never snaps the wave sideways.
+  //
+  // The cleanup — not a `paused` branch — is what stops the loops. A caller
+  // that briefly flips `paused` true→false within one commit batch leaves the
+  // prop unchanged from React's perspective; with the cancel living in the
+  // body, that would tear the animation down with nothing to restart it.
   useEffect(() => {
-    if (paused) {
+    if (paused) return;
+
+    // buildWavePath feeds phase into sin(), which is 1-periodic, so the loop
+    // can run 0→1 forever without resetting: the wave is continuous across the
+    // wrap. Starting at the current phase keeps resume seamless — the first
+    // partial lap is shortened, every lap after it runs the full duration.
+    const spin = (sv: typeof phase, duration: number) => {
+      const from = sv.value % 1;
+      sv.value = from;
+      sv.value = withSequence(
+        // Finish the lap in progress, then snap to 0 (sin() is 1-periodic, so
+        // the wave is identical at 0 and 1 — the jump is invisible) and loop.
+        withTiming(1, { duration: duration * (1 - from), easing: Easing.linear }),
+        withTiming(0, { duration: 0 }),
+        withRepeat(withTiming(1, { duration, easing: Easing.linear }), -1),
+      );
+    };
+
+    spin(phase, 9000);
+    spin(phaseBack, 11500);
+
+    return () => {
       cancelAnimation(phase);
       cancelAnimation(phaseBack);
-      return;
-    }
-    phase.value = withRepeat(
-      withTiming(1, { duration: 9000, easing: Easing.linear }),
-      -1,
-    );
-    phaseBack.value = withRepeat(
-      withTiming(1, { duration: 11500, easing: Easing.linear }),
-      -1,
-    );
-  }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
+    };
+  }, [paused, phase, phaseBack]);
 
   // Back layer: slightly higher, wider swell, translucent — the depth cue.
   const backProps = useAnimatedProps(() => {

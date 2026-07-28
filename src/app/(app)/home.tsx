@@ -113,6 +113,16 @@ export default function HomeScreen() {
 
   useEffect(() => subscribeReminderFired(setReminderFiredState), []);
 
+  // goalMl is read through a ref so it never enters loadDaily's dependency
+  // list. It only feeds the streak comparison below, but as a dependency it
+  // made loadDaily — and therefore the useFocusEffect callback — a new
+  // identity every time refresh() updated the goal. That re-ran the focus
+  // effect's cleanup, flipping `focused` false→true in a single batch, which
+  // cancelled WaterLevel's wave loops without ever restarting them (`paused`
+  // ends up unchanged, so its effect never re-fires).
+  const goalMlRef = useRef(goalMl);
+  goalMlRef.current = goalMl;
+
   // Reloaded on every focus so schedule changes made in settings show up
   // immediately when coming back to this tab.
   const loadDaily = useCallback(async () => {
@@ -133,11 +143,11 @@ export default function HomeScreen() {
     let s = 0;
     for (let i = stats.length - 1; i >= 0; i--) {
       const stat = stats[i];
-      if (stat && stat.date !== today && stat.total >= goalMl) s++;
+      if (stat && stat.date !== today && stat.total >= goalMlRef.current) s++;
       else if (stat && stat.date !== today) break;
     }
     setStreak(s);
-  }, [dbState, goalMl]);
+  }, [dbState]);
 
   // Focus tracking: reload the daily data on every return to this tab, and
   // freeze the water (waves + gyro) while another tab is showing — tabs keep

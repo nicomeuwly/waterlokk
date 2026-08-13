@@ -7,12 +7,49 @@
  * continues to work during simulator development.
  */
 import { Platform } from 'react-native';
+import { translate, type TranslationKey } from '@/core/i18n';
+import { getDeviceLocale } from '@/providers/LocaleProvider';
+
+// Blocking is driven from notification handlers and services, i.e. outside
+// React, so shield copy resolves the device locale directly.
+const tr = (key: TranslationKey) => translate(getDeviceLocale(), key);
 
 // Lazy-load the native module so a missing native bridge (simulator) doesn't
 // crash the JS bundle at import time.
 function getBlocker() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('expo-app-blocker') as typeof import('expo-app-blocker');
+}
+
+// ─── Shield copy ──────────────────────────────────────────────────────────────
+
+/**
+ * Push the shield's copy in the device language into the shared App Group.
+ *
+ * The config plugin bakes these strings into the Screen Time extension at
+ * prebuild, so on their own they are a single hardcoded language. The patched
+ * extension prefers what we write here and falls back to the compiled copy,
+ * which is what a user sees if the shield fires before the app has ever run.
+ * Cheap and idempotent, so it runs on every launch rather than trying to
+ * track whether the language changed.
+ */
+export function syncShieldStrings(): void {
+  try {
+    getBlocker().setShieldStrings({
+      title: tr('shield.title'),
+      subtitle: tr('shield.subtitle'),
+      primaryButtonLabel: tr('shield.primaryButton'),
+      secondaryButtonLabel: tr('shield.secondaryButton'),
+      tempUnlockTitle: tr('shield.tempUnlockTitle'),
+      tempUnlockSubtitle: tr('shield.tempUnlockSubtitle'),
+      tempUnlockButtonLabel: tr('shield.tempUnlockButton'),
+      notificationTitle: tr('shield.notifTitle'),
+      notificationBody: tr('shield.notifBody'),
+    });
+  } catch {
+    // Simulator or a build without the patched native module — the shield
+    // keeps its compiled copy.
+  }
 }
 
 // ─── Permission helpers ───────────────────────────────────────────────────────
@@ -53,11 +90,14 @@ export function openBlockerUsageStatsSettings(): void {
 
 // ─── Android overlay config ───────────────────────────────────────────────────
 
-function setupAndroidOverlay(): void {
+// Android's overlay is configured at runtime (unlike the iOS shield, whose
+// copy is compiled into the extension), so it just takes the translated
+// strings directly.
+function setupAndroidOverlay(t: (key: TranslationKey) => string): void {
   try {
     getBlocker().configureAndroid({
-      overlayTitle: "À l'eau, c'est l'heure 💧",
-      overlayText: 'Ouvre WaterLokk et bois ta dose pour reprendre la main.',
+      overlayTitle: t('shield.title'),
+      overlayText: t('android.overlayText'),
       overlayBackgroundColor: '#07314A',
       overlayTitleColor: '#FFFFFF',
       overlayTextColor: 'rgba(255,255,255,0.75)',
@@ -66,7 +106,7 @@ function setupAndroidOverlay(): void {
       overlayTitleBold: true,
       overlayPadding: 36,
       notificationTitle: 'WaterLokk',
-      notificationText: 'Ta dose t’attend. Bois pour débloquer tes apps.',
+      notificationText: t('android.notifText'),
     });
   } catch {}
 }
@@ -168,7 +208,7 @@ export async function activateLock(): Promise<void> {
   try {
     const b = getBlocker();
     if (Platform.OS === 'android') {
-      setupAndroidOverlay();
+      setupAndroidOverlay(tr);
       b.startMonitoring();
     } else {
       const config = b.getBlockConfiguration();

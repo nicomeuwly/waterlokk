@@ -9,6 +9,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { setSetting } from '@/data/settings';
 import { estCoucheTardif } from '@/core/schedule';
 import { selectionTick } from '@/lib/haptics';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts } from '@/theme';
 
 // Times stored as total minutes from midnight (multiples of 15)
@@ -23,6 +24,7 @@ function fmtHM(totalMin: number): string {
 function TimeColumn({
   icon, label, value, onUp, onDown,
 }: { icon: React.ReactNode; label: string; value: number; onUp: () => void; onDown: () => void }) {
+  const { t } = useLocale();
   return (
     <View style={styles.timeCol}>
       <View style={styles.timeCardLabel}>
@@ -36,7 +38,7 @@ function TimeColumn({
           scaleTo={0.9}
           style={styles.timeBtn}
           accessibilityRole="button"
-          accessibilityLabel="Diminuer"
+          accessibilityLabel={t('common.decrease')}
         >
           <Minus size={17} color={Colors.primaryDark} strokeWidth={2.6} />
         </PressableScale>
@@ -45,7 +47,7 @@ function TimeColumn({
           scaleTo={0.9}
           style={styles.timeBtn}
           accessibilityRole="button"
-          accessibilityLabel="Augmenter"
+          accessibilityLabel={t('common.increase')}
         >
           <Plus size={17} color={Colors.primaryDark} strokeWidth={2.6} />
         </PressableScale>
@@ -58,6 +60,7 @@ const STEP = 15; // minutes
 
 export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
+  const { t, formatDecimal } = useLocale();
   const router = useRouter();
   // Store in total minutes from midnight
   const [wakeMin, setWakeMin] = useState(8 * 60);   // 08:00
@@ -89,17 +92,17 @@ export default function ScheduleScreen() {
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
         <OnboardingHeader step={2} />
 
-        <Text style={styles.title}>Quand es-tu actif ?</Text>
-        <Text style={styles.subtitle}>{"Les rappels n'arrivent que dans cette plage horaire."}</Text>
+        <Text style={styles.title}>{t('schedule.title')}</Text>
+        <Text style={styles.subtitle}>{t('schedule.subtitle')}</Text>
 
         <View style={styles.content}>
           {/* One vessel for the whole schedule: both times side by side,
               then the day timeline below — no floating blocks. */}
           <View style={styles.card}>
             <View style={styles.timesRow}>
-              <TimeColumn icon={<Sun size={15} color={Colors.accent} strokeWidth={2.4} />} label="Réveil" value={wakeMin} onUp={incWake} onDown={decWake} />
+              <TimeColumn icon={<Sun size={15} color={Colors.accent} strokeWidth={2.4} />} label={t('schedule.wake')} value={wakeMin} onUp={incWake} onDown={decWake} />
               <View style={styles.vDivider} />
-              <TimeColumn icon={<Moon size={15} color={Colors.primaryDark} strokeWidth={2.4} />} label="Coucher" value={sleepMin} onUp={incSleep} onDown={decSleep} />
+              <TimeColumn icon={<Moon size={15} color={Colors.primaryDark} strokeWidth={2.4} />} label={t('schedule.sleep')} value={sleepMin} onUp={incSleep} onDown={decSleep} />
             </View>
 
             <View style={styles.hDivider} />
@@ -113,22 +116,22 @@ export default function ScheduleScreen() {
                 <View style={[styles.timelineActive, { left: winLeft, width: winWidth }]} />
               </View>
               <Text style={styles.timelineSummary}>
-                Active de{' '}
-                <Text style={styles.timelineBold}>{fmtHM(wakeMin)}</Text>
-                {' '}à{' '}
-                <Text style={styles.timelineBold}>{fmtHM(sleepMin)}</Text>
-                {' '}· <Text style={styles.timelineBold}>{activeH.toFixed(1)} h</Text>
+                {t('schedule.summary', {
+                  start: fmtHM(wakeMin),
+                  end: fmtHM(sleepMin),
+                  hours: formatDecimal(activeH),
+                })}
               </Text>
               {estCoucheTardif(sleepMin) && (
                 <Text style={styles.timelineNote}>
-                  {"Les rappels s'arrêtent à minuit : la fenêtre ne peut pas déborder sur le lendemain."}
+                  {t('schedule.midnightNote')}
                 </Text>
               )}
             </View>
           </View>
         </View>
 
-        <Button label="Continuer" onPress={() => void handleNext()} />
+        <Button label={t('common.continue')} onPress={() => void handleNext()} />
       </View>
     </View>
   );

@@ -18,6 +18,22 @@ class ShieldActionExtension: ShieldActionDelegate {
   private let notificationBody = "Touche ici : tu bois, tout se débloque."
   private let notificationAttachIcon = true
 
+  // WaterLokk patch — localised bridge-notification copy.
+  //
+  // Same story as ShieldConfigurationExtension: the plugin bakes these in at
+  // prebuild, so the app writes a translated copy into the shared App Group
+  // and this prefers it, falling back to the compiled strings.
+  private let localizedCopyKey = "appBlocker.localizedShieldCopy.v1"
+
+  private func localized(_ field: String, fallback: String) -> String {
+    guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
+          let copy = defaults.dictionary(forKey: localizedCopyKey),
+          let value = copy[field] as? String,
+          !value.isEmpty
+    else { return fallback }
+    return value
+  }
+
   override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
     handleAction(action, completionHandler: completionHandler)
   }
@@ -110,8 +126,8 @@ class ShieldActionExtension: ShieldActionDelegate {
     let center = UNUserNotificationCenter.current()
 
     let content = UNMutableNotificationContent()
-    content.title = notificationTitle
-    content.body = notificationBody
+    content.title = localized("notificationTitle", fallback: notificationTitle)
+    content.body = localized("notificationBody", fallback: notificationBody)
     content.sound = .default
     content.userInfo = ["link": "/unlock"]
 

@@ -10,6 +10,7 @@ import {
   consumePendingUnlock,
   openBlockerOverlaySettings,
   openBlockerUsageStatsSettings,
+  syncShieldStrings,
 } from '@/services/blocker';
 
 /**
@@ -25,6 +26,14 @@ export function useBlockerSetup(): void {
   const router = useRouter();
 
   // Permissions are requested in onboarding/screen-time, not on app launch.
+
+  // Keep the native shield speaking the device language. Its copy is compiled
+  // into the extension, so the app has to hand it a translated version; doing
+  // it on every launch keeps it correct after a system language change without
+  // tracking that change ourselves.
+  useEffect(() => {
+    syncShieldStrings();
+  }, []);
 
   // iOS: listen for shield "Unlock" tap while the app is in foreground
   useEffect(() => {

@@ -9,6 +9,8 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { calculerDose } from '@/core/dose';
 import type { Ressenti } from '@/core/types';
+import type { TranslationKey } from '@/core/i18n';
+import { useLocale } from '@/providers/LocaleProvider';
 import { getSetting } from '@/data/settings';
 import { getTodayTotal } from '@/data/entries';
 import { calculerObjectifQuotidien } from '@/core/hydration';
@@ -23,16 +25,17 @@ const { width: SW, height: SH } = Dimensions.get('window');
 
 type Stage = 'question' | 'dose' | 'poured';
 
-const RESSENTI_OPTIONS: { key: Ressenti; label: string }[] = [
-  { key: 'ok', label: 'Ça va' },
-  { key: 'chaud', label: "J'ai chaud, un peu soif" },
-  { key: 'tres_soif', label: 'Très soif' },
+const RESSENTI_KEYS: { key: Ressenti; labelKey: TranslationKey }[] = [
+  { key: 'ok', labelKey: 'unlock.ressentiOk' },
+  { key: 'chaud', labelKey: 'unlock.ressentiChaud' },
+  { key: 'tres_soif', labelKey: 'unlock.ressentiTresSoif' },
 ];
 
 export default function UnlockScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { addWater, progressPct } = useHydration();
+  const { t, formatMl } = useLocale();
   const [stage, setStage] = useState<Stage>('question');
   const [dose, setDose] = useState(250);
   const [temperature, setTemperature] = useState<number | null>(null);
@@ -104,9 +107,9 @@ export default function UnlockScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <View style={styles.lockRow}>
           <Lock size={13} color="rgba(255,255,255,0.55)" strokeWidth={2.4} />
-          <Text style={styles.lockLabel}>TÉLÉPHONE VERROUILLÉ</Text>
+          <Text style={styles.lockLabel}>{t('unlock.locked')}</Text>
         </View>
-        <Text style={styles.lockSub}>Une dose d’eau et tu reprends la main</Text>
+        <Text style={styles.lockSub}>{t('unlock.lockedSub')}</Text>
       </View>
 
       {stage === 'question' && (
@@ -114,10 +117,10 @@ export default function UnlockScreen() {
           exiting={FadeOut.duration(200)}
           style={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         >
-          <Text style={styles.question}>Comment tu te sens,{'\n'}là, maintenant ?</Text>
+          <Text style={styles.question}>{t('unlock.question')}</Text>
 
           <View style={styles.options}>
-            {RESSENTI_OPTIONS.map((opt) => (
+            {RESSENTI_KEYS.map((opt) => (
               <PressableScale
                 key={opt.key}
                 onPress={() => void handleRessenti(opt.key)}
@@ -126,9 +129,9 @@ export default function UnlockScreen() {
                   selectedRessenti === opt.key && styles.optionBtnActive,
                 ]}
                 accessibilityRole="radio"
-                accessibilityLabel={opt.label}
+                accessibilityLabel={t(opt.labelKey)}
               >
-                <Text style={styles.optionLabel}>{opt.label}</Text>
+                <Text style={styles.optionLabel}>{t(opt.labelKey)}</Text>
               </PressableScale>
             ))}
           </View>
@@ -136,7 +139,7 @@ export default function UnlockScreen() {
           {temperature !== null && (
             <View style={styles.tempRow}>
               <Sun size={15} color="#FFD27A" strokeWidth={2.2} />
-              <Text style={styles.tempText}>Il fait {Math.round(temperature)}°C actuellement</Text>
+              <Text style={styles.tempText}>{t('unlock.temperature', { temp: Math.round(temperature) })}</Text>
             </View>
           )}
         </Animated.View>
@@ -149,22 +152,22 @@ export default function UnlockScreen() {
           style={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         >
           <View style={styles.doseCenter}>
-            <Text style={styles.doseEyebrow}>DOSE RECOMMANDÉE</Text>
+            <Text style={styles.doseEyebrow}>{t('unlock.doseLabel')}</Text>
             <View style={styles.doseRow}>
               <AnimatedNumber from={0} value={dose} style={styles.doseNumber} duration={800} />
-              <Text style={styles.doseUnit}>ml</Text>
+              <Text style={styles.doseUnit}>{t('common.ml')}</Text>
             </View>
-            <Text style={styles.doseSub}>{"Pile ce qu'il te faut pour rester dans le rythme."}</Text>
+            <Text style={styles.doseSub}>{t('unlock.doseSub')}</Text>
           </View>
 
           <PressableScale
             onPress={() => void handleDrank()}
             style={styles.drankBtn}
             accessibilityRole="button"
-            accessibilityLabel="J'ai bu"
+            accessibilityLabel={t('unlock.drank')}
           >
             <Lock size={17} color={Colors.waterDeep} strokeWidth={2.4} />
-            <Text style={styles.drankBtnText}>{"J'ai bu"}</Text>
+            <Text style={styles.drankBtnText}>{t('unlock.drank')}</Text>
           </PressableScale>
         </Animated.View>
       )}
@@ -177,8 +180,8 @@ export default function UnlockScreen() {
           <View style={styles.pouredBadge}>
             <Check size={34} color={Colors.white} strokeWidth={3} />
           </View>
-          <Text style={styles.pouredTitle}>+{dose} ml</Text>
-          <Text style={styles.pouredSub}>Santé ! Ton téléphone est de retour.</Text>
+          <Text style={styles.pouredTitle}>+{formatMl(dose)} {t('common.ml')}</Text>
+          <Text style={styles.pouredSub}>{t('unlock.pouredSub')}</Text>
         </Animated.View>
       )}
     </View>
@@ -276,18 +279,21 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 10,
   },
+  // lineHeight omitted on purpose: AnimatedNumber strips it so the dose shares
+  // a baseline with the "ml" beside it.
   doseNumber: {
     fontFamily: Fonts.bold,
     fontSize: 96,
     color: Colors.white,
     letterSpacing: -4,
-    lineHeight: 104,
   },
+  // No marginBottom: it used to nudge "ml" up to compensate for the number's
+  // lineHeight breaking baseline alignment. The row aligns properly now, so
+  // the nudge would push it 8pt too high.
   doseUnit: {
     fontFamily: Fonts.regular,
     fontSize: 30,
     color: 'rgba(255,255,255,0.6)',
-    marginBottom: 8,
   },
   doseSub: {
     fontFamily: Fonts.regular,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,8 @@ import {
   toLocalDateStr,
 } from '@/core/streak';
 import { useDatabase } from '@/providers/DatabaseProvider';
+import { useLocale } from '@/providers/LocaleProvider';
+import { intlTag } from '@/core/i18n';
 import { Colors, Fonts, Radius, Shadow, TabBarHeight } from '@/theme';
 
 interface DayStat { date: string; total: number; }
@@ -57,10 +59,19 @@ function Bar({ pct, index, isToday }: { pct: number; index: number; isToday: boo
   );
 }
 
-// Indexed by Date.getDay() (0 = dimanche).
-const DAY_LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+// First letter of the localised weekday name, indexed by Date.getDay()
+// (0 = Sunday). Derived from Intl rather than hardcoded so German shows
+// S M D M D F S and Spanish D L M M J V S.
 
 function WeekBarChart({ stats, goal }: { stats: DayStat[]; goal: number }) {
+  const { t, locale, formatDecimal } = useLocale();
+  const dayLetters = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat(intlTag(locale), { weekday: 'narrow' });
+    // 2026-08-09 is a Sunday, matching Date.getDay() index 0.
+    return Array.from({ length: 7 }, (_, i) =>
+      fmt.format(new Date(2026, 7, 9 + i)).toUpperCase(),
+    );
+  }, [locale]);
   const today = new Date();
   const todayStr = toLocalDateStr(today);
 
@@ -73,20 +84,18 @@ function WeekBarChart({ stats, goal }: { stats: DayStat[]; goal: number }) {
     d.setDate(monday.getDate() + i);
     const dateStr = toLocalDateStr(d);
     const stat = stats.find((s) => s.date === dateStr);
-    week.push({ date: dateStr, total: stat?.total ?? 0, label: DAY_LETTERS[d.getDay()] ?? '' });
+    week.push({ date: dateStr, total: stat?.total ?? 0, label: dayLetters[d.getDay()] ?? '' });
   }
 
   const totalMl = week.reduce((s, d) => s + d.total, 0);
   const activeDays = week.filter((d) => d.total > 0).length;
-  const avgL = totalMl > 0 ? (totalMl / activeDays / 1000).toFixed(1) : '0.0';
+  const avgL = formatDecimal(totalMl > 0 ? totalMl / activeDays / 1000 : 0);
 
   return (
     <View style={barStyles.card}>
       <View style={barStyles.headerRow}>
-        <Text style={barStyles.title}>Cette semaine</Text>
-        <Text style={barStyles.avg}>
-          moy. <Text style={barStyles.avgBold}>{avgL} L</Text>
-        </Text>
+        <Text style={barStyles.title}>{t('history.thisWeek')}</Text>
+        <Text style={barStyles.avg}>{t('history.average', { value: avgL })}</Text>
       </View>
       <View style={barStyles.barsRow}>
         {week.map((day, i) => {
@@ -123,7 +132,6 @@ const barStyles = StyleSheet.create({
   },
   title: { fontFamily: Fonts.bold, fontSize: 15, color: Colors.textPrimary },
   avg: { fontFamily: Fonts.regular, fontSize: 13.5, color: Colors.textSecondary },
-  avgBold: { fontFamily: Fonts.bold, color: Colors.primaryDark },
   barsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -154,6 +162,7 @@ const barStyles = StyleSheet.create({
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
   const dbState = useDatabase();
+  const { t } = useLocale();
   const [weekStats, setWeekStats] = useState<DayStat[]>([]);
   const [goal, setGoal] = useState(2000);
   const [streak, setStreak] = useState(0);
@@ -191,7 +200,7 @@ export default function HistoryScreen() {
     <View style={styles.container}>
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + TabBarHeight + 12 }]}>
         <View style={styles.header}>
-          <ScreenHeader title="Ta régularité" subtitle="7 derniers jours" />
+          <ScreenHeader title={t('history.title')} subtitle={t('history.subtitle')} />
         </View>
 
         {/* Two stat cards */}
@@ -199,14 +208,14 @@ export default function HistoryScreen() {
           <View style={styles.statCard}>
             <View style={styles.statIconRow}>
               <Flame size={15} color={Colors.accent} strokeWidth={2.4} />
-              <Text style={styles.statLabel}>série en cours</Text>
+              <Text style={styles.statLabel}>{t('history.currentStreak')}</Text>
             </View>
             <AnimatedNumber from={0} value={streak} style={styles.statValue} />
           </View>
           <View style={styles.statCard}>
             <View style={styles.statIconRow}>
               <CalendarCheck size={15} color={Colors.secondaryBlue} strokeWidth={2.4} />
-              <Text style={styles.statLabel}>jours atteints</Text>
+              <Text style={styles.statLabel}>{t('history.daysReached')}</Text>
             </View>
             <View style={styles.statValueRow}>
               <AnimatedNumber from={0} value={daysReached} style={styles.statValue} />
@@ -224,9 +233,9 @@ export default function HistoryScreen() {
         <View style={styles.bestRow}>
           <View style={styles.statIconRow}>
             <Trophy size={16} color={Colors.accent} strokeWidth={2.2} />
-            <Text style={styles.bestLabel}>Meilleure série</Text>
+            <Text style={styles.bestLabel}>{t('history.bestStreak')}</Text>
           </View>
-          <Text style={styles.bestValue}>{bestStreak} {bestStreak === 1 ? 'jour' : 'jours'}</Text>
+          <Text style={styles.bestValue}>{bestStreak} {bestStreak === 1 ? t('common.day') : t('common.days')}</Text>
         </View>
       </View>
     </View>
@@ -251,7 +260,9 @@ const styles = StyleSheet.create({
   },
   statIconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  statValue: { fontFamily: Fonts.bold, fontSize: 34, color: Colors.primaryDark, lineHeight: 38 },
+  // lineHeight omitted on purpose: AnimatedNumber strips it so the counter
+  // shares a baseline with the "/7" beside it.
+  statValue: { fontFamily: Fonts.bold, fontSize: 34, color: Colors.primaryDark },
   statValueSub: { fontSize: 18, color: Colors.textTertiary, fontFamily: Fonts.medium },
   statLabel: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textSecondary },
   bestRow: {

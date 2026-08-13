@@ -6,10 +6,12 @@ import { MapPin, Sun } from 'lucide-react-native';
 import { OnboardingHeader } from '@/components/OnboardingHeader';
 import { Button } from '@/components/Button';
 import { getCurrentTemperature } from '@/services/weather';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts } from '@/theme';
 
 export default function LocationScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const router = useRouter();
 
   async function handleEnable() {
@@ -41,7 +43,7 @@ export default function LocationScreen() {
               <Sun size={22} color={Colors.accent} strokeWidth={2.2} />
             </View>
             <View style={styles.weatherText}>
-              <Text style={styles.weatherCity}>{"Aujourd'hui près de chez toi"}</Text>
+              <Text style={styles.weatherCity}>{t('location.today')}</Text>
               <Text style={styles.weatherTemp}>28°C · journée chaude</Text>
             </View>
             <View style={styles.doseBadge}>

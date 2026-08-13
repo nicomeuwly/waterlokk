@@ -7,10 +7,12 @@ import { Button } from '@/components/Button';
 import { OnboardingHeader } from '@/components/OnboardingHeader';
 import { requestPermissions, canAskAgain, scheduleReminders } from '@/services/notifications';
 import { setSetting } from '@/data/settings';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts } from '@/theme';
 
 export default function NotificationsRecoverScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const router = useRouter();
 
   async function handleActivate() {
@@ -39,8 +41,8 @@ export default function NotificationsRecoverScreen() {
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
         <OnboardingHeader step={5} />
         <View style={styles.content}>
-          <Text style={styles.title}>{"Sans rappels, le rituel s'éteint."}</Text>
-          <Text style={styles.body}>Voici ce que ça change, concrètement, sur une semaine type.</Text>
+          <Text style={styles.title}>{t('notifRecover.title')}</Text>
+          <Text style={styles.body}>{t('notifRecover.body')}</Text>
 
           <View style={styles.compRow}>
             <View style={styles.compCard}>
@@ -69,8 +71,8 @@ export default function NotificationsRecoverScreen() {
           </View>
         </View>
 
-        <Button label="Activer finalement" onPress={() => void handleActivate()} />
-        <Button label="Continuer sans rappels" variant="ghost" onPress={handleSkip} style={styles.skipBtn} />
+        <Button label={t('notifRecover.activate')} onPress={() => void handleActivate()} />
+        <Button label={t('notifRecover.skip')} variant="ghost" onPress={handleSkip} style={styles.skipBtn} />
       </View>
     </View>
   );

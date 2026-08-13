@@ -5,12 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { addEntry } from '@/data/entries';
 import { notifySuccess } from '@/lib/haptics';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts, Radius, Spacing } from '@/theme';
 
+// Labels are built from the value + the localised unit, so they need no
+// catalogue entry of their own.
 const PRESETS = [
-  { label: '200 ml', value: 200, fillPct: 40 },
-  { label: '330 ml', value: 330, fillPct: 62 },
-  { label: '500 ml', value: 500, fillPct: 88 },
+  { value: 200, fillPct: 40 },
+  { value: 330, fillPct: 62 },
+  { value: 500, fillPct: 88 },
 ];
 
 const MAX_CUSTOM_ML = 2000;
@@ -19,8 +22,11 @@ export default function AddWaterSheet() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { t, formatMl } = useLocale();
   const [custom, setCustom] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const presetLabel = (ml: number) => `${formatMl(ml)} ${t('common.ml')}`;
 
   // Size the detent to the measured content so the sheet hugs it exactly
   // while staying attached to the bottom edge of the screen.
@@ -49,12 +55,12 @@ export default function AddWaterSheet() {
     }
     // Silently doing nothing reads as a broken button: 4 digits fit in the
     // field, so "9999" is typable and used to be swallowed without a word.
-    setError(`Entre une quantité entre 1 et ${MAX_CUSTOM_ML} ml.`);
+    setError(t('addWater.outOfRange', { max: MAX_CUSTOM_ML }));
   }
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom + 8 }]} onLayout={handleLayout}>
-      <Text style={styles.title}>{"Ajouter de l'eau"}</Text>
+      <Text style={styles.title}>{t('addWater.title')}</Text>
 
       <View style={styles.presetsRow}>
         {PRESETS.map((p) => (
@@ -64,12 +70,12 @@ export default function AddWaterSheet() {
             style={styles.presetCard}
             scaleTo={0.95}
             accessibilityRole="button"
-            accessibilityLabel={p.label}
+            accessibilityLabel={presetLabel(p.value)}
           >
             <View style={styles.bottleOuter}>
               <View style={[styles.bottleFill, { height: `${p.fillPct}%` }]} />
             </View>
-            <Text style={styles.presetLabel}>{p.label}</Text>
+            <Text style={styles.presetLabel}>{presetLabel(p.value)}</Text>
           </PressableScale>
         ))}
       </View>
@@ -77,16 +83,16 @@ export default function AddWaterSheet() {
       <View style={styles.customRow}>
         <TextInput
           style={styles.input}
-          placeholder="Autre quantité (ml)"
+          placeholder={t('addWater.placeholder')}
           placeholderTextColor={Colors.textTertiary}
           keyboardType="number-pad"
           value={custom}
-          onChangeText={(t: string) => {
-            setCustom(t);
+          onChangeText={(text: string) => {
+            setCustom(text);
             if (error) setError(null);
           }}
           maxLength={4}
-          accessibilityLabel="Quantité personnalisée en millilitres"
+          accessibilityLabel={t('addWater.a11yCustom')}
           autoFocus={false}
         />
         <PressableScale
@@ -94,9 +100,9 @@ export default function AddWaterSheet() {
           style={[styles.addBtn, !custom && styles.addBtnDisabled]}
           disabled={!custom}
           accessibilityRole="button"
-          accessibilityLabel="Ajouter"
+          accessibilityLabel={t('addWater.add')}
         >
-          <Text style={styles.addBtnText}>Ajouter</Text>
+          <Text style={styles.addBtnText}>{t('addWater.add')}</Text>
         </PressableScale>
       </View>
 

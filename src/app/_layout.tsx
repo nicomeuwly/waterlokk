@@ -8,6 +8,7 @@ import {
   SpaceGrotesk_600SemiBold,
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
+import { LocaleProvider } from '@/providers/LocaleProvider';
 import { DatabaseProvider, useDatabase } from '@/providers/DatabaseProvider';
 import { RevenueCatProvider } from '@/providers/RevenueCatProvider';
 import { useNotificationRouter } from '@/hooks/useNotifications';
@@ -66,10 +67,12 @@ function RootContent() {
 
 export default function RootLayout() {
   return (
-    <DatabaseProvider>
-      <RevenueCatProvider>
-        <RootContent />
-      </RevenueCatProvider>
-    </DatabaseProvider>
+    <LocaleProvider>
+      <DatabaseProvider>
+        <RevenueCatProvider>
+          <RootContent />
+        </RevenueCatProvider>
+      </DatabaseProvider>
+    </LocaleProvider>
   );
 }

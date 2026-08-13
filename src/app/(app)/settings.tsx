@@ -33,6 +33,8 @@ import { restorePurchases } from '@/services/purchases';
 import { useEntitlement } from '@/hooks/useEntitlement';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { calculerObjectifQuotidien } from '@/core/hydration';
+import { useLocale } from '@/providers/LocaleProvider';
+import type { TranslationKey } from '@/core/i18n';
 import { estCoucheTardif } from '@/core/schedule';
 import { setReminderFired } from '@/stores/reminderStore';
 import { selectionTick } from '@/lib/haptics';
@@ -131,13 +133,14 @@ function Row({ label, sublabel, right, onPress }: { label: string; sublabel?: st
 // ─── Modal base ──────────────────────────────────────────────────────────────
 
 function ModalButtons({ onCancel, onSave }: { onCancel: () => void; onSave: () => void }) {
+  const { t } = useLocale();
   return (
     <View style={modalStyles.btnRow}>
       <PressableScale onPress={onCancel} style={modalStyles.cancel} accessibilityRole="button">
-        <Text style={modalStyles.cancelText}>Annuler</Text>
+        <Text style={modalStyles.cancelText}>{t('common.cancel')}</Text>
       </PressableScale>
       <PressableScale onPress={onSave} style={modalStyles.save} haptic accessibilityRole="button">
-        <Text style={modalStyles.saveText}>Enregistrer</Text>
+        <Text style={modalStyles.saveText}>{t('common.save')}</Text>
       </PressableScale>
     </View>
   );
@@ -182,6 +185,7 @@ const modalStyles = StyleSheet.create({
 // ─── Weight modal ─────────────────────────────────────────────────────────────
 
 function WeightModal({ weight, onClose, onSave }: { weight: number; onClose: () => void; onSave: (w: number) => void }) {
+  const { t } = useLocale();
   const [val, setVal] = useState(String(weight));
 
   function handleSave() {
@@ -191,7 +195,7 @@ function WeightModal({ weight, onClose, onSave }: { weight: number; onClose: () 
   }
 
   return (
-    <SettingsModal title="Modifier le poids" onClose={onClose} avoidKeyboard>
+    <SettingsModal title={t('settings.weightModalTitle')} onClose={onClose} avoidKeyboard>
       <View style={weightStyles.inputRow}>
         <TextInput
           style={weightStyles.input}
@@ -205,7 +209,7 @@ function WeightModal({ weight, onClose, onSave }: { weight: number; onClose: () 
         />
         <Text style={weightStyles.unit}>kg</Text>
       </View>
-      <Text style={weightStyles.hint}>{"L'objectif est recalculé automatiquement."}</Text>
+      <Text style={weightStyles.hint}>{t('weight.hint')}</Text>
       <ModalButtons onCancel={onClose} onSave={handleSave} />
     </SettingsModal>
   );
@@ -241,6 +245,7 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
   onClose: () => void;
   onSave: (wakeH: number, wakeM: number, sleepH: number, sleepM: number) => void;
 }) {
+  const { t, formatDecimal } = useLocale();
   const [wakeMin, setWakeMin] = useState(wakeH * 60 + wakeM);
   const [sleepMin, setSleepMin] = useState(sleepH * 60 + sleepM);
 
@@ -249,7 +254,7 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
   const incSleep = () => setSleepMin(v => Math.min(24 * 60 - STEP, v + STEP));
   const decSleep = () => setSleepMin(v => Math.max(wakeMin + STEP, v - STEP));
 
-  const activeH = ((sleepMin - wakeMin) / 60).toFixed(1);
+  const activeH = formatDecimal((sleepMin - wakeMin) / 60);
   // The window can't cross midnight (the steppers keep sleep > wake), so a
   // late sleep time silently means "no reminders after midnight". Saying it
   // out loud beats letting a night owl think the app is broken.
@@ -262,13 +267,13 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
   }
 
   return (
-    <SettingsModal title="Horaires actifs" onClose={onClose}>
+    <SettingsModal title={t('settings.scheduleModalTitle')} onClose={onClose}>
       <View style={schedStyles.cards}>
         {/* Wake */}
         <View style={schedStyles.card}>
           <View style={schedStyles.cardLabel}>
             <Sun size={15} color={Colors.accent} strokeWidth={2.4} />
-            <Text style={schedStyles.cardLabelText}>Réveil</Text>
+            <Text style={schedStyles.cardLabelText}>{t('schedule.wake')}</Text>
           </View>
           <View style={schedStyles.timeRow}>
             <StepperButton onPress={decWake} icon={<Minus size={16} color={Colors.primaryDark} strokeWidth={2.6} />} />
@@ -280,7 +285,7 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
         <View style={schedStyles.card}>
           <View style={schedStyles.cardLabel}>
             <Moon size={15} color={Colors.primaryDark} strokeWidth={2.4} />
-            <Text style={schedStyles.cardLabelText}>Coucher</Text>
+            <Text style={schedStyles.cardLabelText}>{t('schedule.sleep')}</Text>
           </View>
           <View style={schedStyles.timeRow}>
             <StepperButton onPress={decSleep} icon={<Minus size={16} color={Colors.primaryDark} strokeWidth={2.6} />} />
@@ -290,11 +295,15 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
         </View>
       </View>
       <Text style={schedStyles.summary}>
-        Fenêtre active de <Text style={schedStyles.summaryBold}>{fmtHM(wakeMin)}</Text> à <Text style={schedStyles.summaryBold}>{fmtHM(sleepMin)}</Text> · <Text style={schedStyles.summaryBold}>{activeH} h</Text>
+        {t('settings.scheduleSummary', {
+          start: fmtHM(wakeMin),
+          end: fmtHM(sleepMin),
+          hours: activeH,
+        })}
       </Text>
       {lateSleeper && (
         <Text style={schedStyles.note}>
-          {"Les rappels s'arrêtent à minuit : la fenêtre ne peut pas déborder sur le lendemain."}
+          {t('schedule.midnightNote')}
         </Text>
       )}
       <ModalButtons onCancel={onClose} onSave={handleSave} />
@@ -331,16 +340,17 @@ const schedStyles = StyleSheet.create({
 // ─── Interval modal ───────────────────────────────────────────────────────────
 
 const INTERVAL_OPTIONS = [
-  { v: 60, l: 'Toutes les 1 h', sub: 'le plus régulier' },
-  { v: 90, l: 'Toutes les 1 h 30', sub: 'équilibré' },
-  { v: 120, l: 'Toutes les 2 h', sub: 'discret' },
-];
+  { v: 60, labelKey: 'interval.every1h', subKey: 'interval.mostRegular' },
+  { v: 90, labelKey: 'interval.every1h30', subKey: 'interval.balanced' },
+  { v: 120, labelKey: 'interval.every2h', subKey: 'interval.discreet' },
+] as const satisfies readonly { v: number; labelKey: TranslationKey; subKey: TranslationKey }[];
 
 function IntervalModal({ current, onClose, onSave }: { current: number; onClose: () => void; onSave: (v: number) => void }) {
+  const { t } = useLocale();
   const [selected, setSelected] = useState(current);
 
   return (
-    <SettingsModal title="Fréquence des rappels" onClose={onClose}>
+    <SettingsModal title={t('settings.intervalModalTitle')} onClose={onClose}>
       <View style={intStyles.options}>
         {INTERVAL_OPTIONS.map(opt => {
           const active = selected === opt.v;
@@ -356,8 +366,8 @@ function IntervalModal({ current, onClose, onSave }: { current: number; onClose:
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
             >
-              <Text style={[intStyles.optLabel, active && intStyles.optLabelActive]}>{opt.l}</Text>
-              <Text style={[intStyles.optSub, active && intStyles.optSubActive]}>{opt.sub}</Text>
+              <Text style={[intStyles.optLabel, active && intStyles.optLabelActive]}>{t(opt.labelKey)}</Text>
+              <Text style={[intStyles.optSub, active && intStyles.optSubActive]}>{t(opt.subKey)}</Text>
             </PressableScale>
           );
         })}
@@ -384,7 +394,9 @@ const intStyles = StyleSheet.create({
 
 // ─── RevenueCat subscription management ──────────────────────────────────────
 
-async function openSubscriptionManagement() {
+// Called from a Row handler; `t` is passed in because this helper sits
+// outside the component (it has no hook access of its own).
+async function openSubscriptionManagement(tr: (k: TranslationKey) => string) {
   try {
     if (Platform.OS === 'ios') {
       await Linking.openURL('itms-apps://apps.apple.com/account/subscriptions');
@@ -397,7 +409,7 @@ async function openSubscriptionManagement() {
       }
     }
   } catch {
-    Alert.alert("Impossible d'ouvrir", 'Accède à tes abonnements depuis les Réglages de ton téléphone.');
+    Alert.alert(tr('settings.openFailedTitle'), tr('settings.openFailedBody'));
   }
 }
 
@@ -408,6 +420,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const dbState = useDatabase();
   const { isPremium } = useEntitlement();
+  const { t, formatMl } = useLocale();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [weatherTemp, setWeatherTemp] = useState<number | null>(null);
   const [weightModal, setWeightModal] = useState(false);
@@ -519,7 +532,10 @@ export default function SettingsScreen() {
 
   async function handleRestorePurchases() {
     const ok = await restorePurchases();
-    Alert.alert(ok ? 'Achats restaurés' : 'Aucun achat trouvé', ok ? 'Ton abonnement est actif.' : 'Aucun abonnement actif à restaurer.');
+    Alert.alert(
+      ok ? t('settings.restoredTitle') : t('settings.noPurchaseTitle'),
+      ok ? t('settings.restoredBody') : t('settings.noPurchaseBody'),
+    );
   }
 
   async function handleBlockerPermission() {
@@ -528,11 +544,11 @@ export default function SettingsScreen() {
       setBlockerGranted(granted);
       if (!granted) {
         Alert.alert(
-          'Accès refusé',
-          "Pour l'activer, va dans Réglages → Temps d'écran → WaterLokk.",
+          t('settings.blockerDeniedTitle'),
+          t('settings.blockerDeniedBody'),
           [
-            { text: 'Annuler', style: 'cancel' },
-            { text: 'Ouvrir les réglages', onPress: () => Linking.openSettings() },
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('settings.openSettings'), onPress: () => Linking.openSettings() },
           ],
         );
       }
@@ -541,7 +557,7 @@ export default function SettingsScreen() {
         'Autorisations Android',
         'Deux autorisations sont requises pour le verrou des apps.',
         [
-          { text: 'Annuler', style: 'cancel' },
+          { text: t('common.cancel'), style: 'cancel' },
           { text: 'Overlay', onPress: () => openBlockerOverlaySettings() },
           { text: 'Utilisation', onPress: () => openBlockerUsageStatsSettings() },
         ],
@@ -551,12 +567,12 @@ export default function SettingsScreen() {
 
   function handleDeleteAllData() {
     Alert.alert(
-      'Supprimer toutes les données',
-      "Tout l'historique de consommation sera effacé définitivement. Cette action est irréversible.",
+      t('settings.deleteConfirmTitle'),
+      t('settings.deleteConfirmBody'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Supprimer',
+          text: t('settings.delete'),
           style: 'destructive',
           onPress: async () => {
             await deleteAllEntries();
@@ -565,7 +581,7 @@ export default function SettingsScreen() {
             // is module state that would otherwise survive the wipe and still
             // offer an unlock for a dose that no longer exists.
             setReminderFired(false);
-            Alert.alert('Données supprimées', 'Ton historique a été effacé.');
+            Alert.alert(t('settings.deletedTitle'), t('settings.deletedBody'));
           },
         },
       ],
@@ -575,11 +591,11 @@ export default function SettingsScreen() {
   if (!settings) return <View style={styles.container} />;
 
   const goal = calculerObjectifQuotidien(settings.weight_kg);
-  const goalStr = goal.toLocaleString('fr-FR').replace(/ /g, ' ');
+  const goalStr = formatMl(goal);
   const scheduleStr = `${String(settings.wake_hour).padStart(2, '0')}:${String(settings.wake_minute ?? 0).padStart(2, '0')} – ${String(settings.sleep_hour).padStart(2, '0')}:${String(settings.sleep_minute ?? 0).padStart(2, '0')}`;
   const intervalLabel = settings.interval_min === 60 ? '1 h' : settings.interval_min === 90 ? '1 h 30' : '2 h';
   const tempLabel = weatherTemp !== null ? `${Math.round(weatherTemp)}°C` : null;
-  const planLabel = isPremium ? 'Premium' : 'Gratuit';
+  const planLabel = isPremium ? t('settings.planPremium') : t('settings.planFree');
 
   return (
     <View style={styles.container}>
@@ -612,43 +628,43 @@ export default function SettingsScreen() {
         <TopFade height={insets.top + 28} />
         <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + TabBarHeight + 24 }]} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
-            <ScreenHeader title="Réglages" />
+            <ScreenHeader title={t('settings.title')} />
           </View>
 
-          <Section title="HYDRATATION" />
+          <Section title={t('settings.sectionHydration')} />
           <View style={styles.group}>
             <Row
-              label="Objectif quotidien"
+              label={t('settings.dailyGoal')}
               right={<Text style={styles.rowValue}>{goalStr} ml</Text>}
               onPress={() => setWeightModal(true)}
             />
             <View style={styles.divider} />
             <Row
-              label="Horaires actifs"
+              label={t('settings.activeHours')}
               right={<Text style={styles.rowValue}>{scheduleStr}</Text>}
               onPress={() => setScheduleModal(true)}
             />
             <View style={styles.divider} />
             <Row
-              label="Intervalle de rappel"
+              label={t('settings.reminderInterval')}
               right={<Text style={styles.rowValue}>{intervalLabel}</Text>}
               onPress={() => setIntervalModal(true)}
             />
           </View>
 
-          <Section title="RAPPELS" />
+          <Section title={t('settings.sectionReminders')} />
           <View style={styles.group}>
             <Row
-              label="Notifications"
+              label={t('settings.notifications')}
               right={<AnimatedToggle value={settings.notifications_enabled} onChange={toggleNotifications} />}
             />
           </View>
 
-          <Section title="VERROU DES APPS" />
+          <Section title={t('settings.sectionLock')} />
           <View style={styles.group}>
             <Row
-              label={Platform.OS === 'ios' ? "Temps d'écran" : 'Blocage des apps'}
-              sublabel={blockerGranted ? 'Autorisé' : 'Requis pour le verrou des apps'}
+              label={Platform.OS === 'ios' ? t('settings.screenTime') : t('settings.appBlocking')}
+              sublabel={blockerGranted ? t('settings.permissionGranted') : t('settings.permissionNeeded')}
               right={
                 <AnimatedToggle
                   value={blockerGranted}
@@ -666,20 +682,20 @@ export default function SettingsScreen() {
               <>
                 <View style={styles.divider} />
                 <Row
-                  label="Apps bloquées"
-                  sublabel={blockedCount === 0 ? 'Aucune app sélectionnée — le verrou est inactif' : undefined}
-                  right={<Text style={styles.rowValue}>{blockedCount === 0 ? 'Choisir' : String(blockedCount)}</Text>}
+                  label={t('settings.blockedApps')}
+                  sublabel={blockedCount === 0 ? t('settings.noAppsSelected') : undefined}
+                  right={<Text style={styles.rowValue}>{blockedCount === 0 ? t('settings.chooseApps') : String(blockedCount)}</Text>}
                   onPress={() => void handlePickBlockedApps()}
                 />
               </>
             )}
           </View>
 
-          <Section title="MÉTÉO & LOCALISATION" />
+          <Section title={t('settings.sectionWeather')} />
           <View style={styles.group}>
             <Row
-              label="Accès à la position"
-              sublabel={locationGranted ? undefined : 'Refusé — la dose ignore la météo'}
+              label={t('settings.locationAccess')}
+              sublabel={locationGranted ? undefined : t('settings.locationDenied')}
               right={
                 <AnimatedToggle
                   value={locationGranted}
@@ -695,31 +711,31 @@ export default function SettingsScreen() {
             {tempLabel && (
               <>
                 <View style={styles.divider} />
-                <Row label="Météo actuelle" right={<Text style={styles.rowValue}>{tempLabel}</Text>} />
+                <Row label={t('settings.currentWeather')} right={<Text style={styles.rowValue}>{tempLabel}</Text>} />
               </>
             )}
           </View>
 
-          <Section title="ABONNEMENT" />
+          <Section title={t('settings.sectionSubscription')} />
           <View style={styles.group}>
-            <Row label="Plan" right={<Text style={styles.rowValue}>{planLabel}</Text>} />
+            <Row label={t('settings.plan')} right={<Text style={styles.rowValue}>{planLabel}</Text>} />
             <View style={styles.divider} />
             {isPremium ? (
-              <Row label="Gérer l'abonnement" onPress={openSubscriptionManagement} />
+              <Row label={t('settings.manageSubscription')} onPress={() => void openSubscriptionManagement(t)} />
             ) : (
               <Row
-                label="Passer à Premium"
-                sublabel="Débloque le verrou et les rappels"
+                label={t('settings.goPremium')}
+                sublabel={t('settings.goPremiumSub')}
                 onPress={openPaywall}
               />
             )}
           </View>
 
-          <Section title="DONNÉES" />
+          <Section title={t('settings.sectionData')} />
           <View style={styles.group}>
             <Row
-              label="Supprimer l'historique"
-              right={<Text style={styles.rowDanger}>Effacer</Text>}
+              label={t('settings.deleteHistory')}
+              right={<Text style={styles.rowDanger}>{t('settings.erase')}</Text>}
               onPress={handleDeleteAllData}
             />
           </View>

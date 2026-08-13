@@ -3,6 +3,12 @@ import { Platform } from 'react-native';
 import { getSetting } from '@/data/settings';
 import { isPremium } from '@/services/purchases';
 import { DEV_MODE } from '@/lib/devMode';
+import { translate, type TranslationKey } from '@/core/i18n';
+import { getDeviceLocale } from '@/providers/LocaleProvider';
+
+// Notification copy is built outside React (scheduling runs from services and
+// hooks), so it resolves the device locale directly instead of using useLocale.
+const tr = (key: TranslationKey) => translate(getDeviceLocale(), key);
 
 export const CHANNEL_ID = 'waterlokk-reminders';
 export const UNLOCK_NOTIFICATION_ID = 'unlock-reminder';
@@ -12,15 +18,15 @@ export const UNLOCK_NOTIFICATION_ID = 'unlock-reminder';
 const HYDRATION_PREFIX = 'hydration-reminder-';
 export const TRIAL_REMINDER_ID = 'trial-end-reminder';
 
-// The brand voice in one line: "à l'eau" ↔ "allô" — the French "Hydration
-// Time!". Bodies rotate across the day's slots so reminders never go stale.
-export const REMINDER_TITLE = "À l'eau, c'est l'heure 💧";
-export const REMINDER_BODIES = [
-  'Stop le scroll. Une dose d’eau et ton tel est à toi.',
-  'Ton téléphone fait une pause. Bois ta dose pour le réveiller.',
-  'Petite gorgée, grande victoire. Bois pour débloquer.',
-  'Ta dose t’attend. Ton téléphone aussi.',
-] as const;
+// Bodies rotate across the day's slots so reminders never go stale. The copy
+// lives in the catalogues; notifications are scheduled outside React, so the
+// locale is read from the module-level device locale rather than a hook.
+const REMINDER_BODY_KEYS = [
+  'notif.reminderBody1',
+  'notif.reminderBody2',
+  'notif.reminderBody3',
+  'notif.reminderBody4',
+] as const satisfies readonly TranslationKey[];
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -95,8 +101,8 @@ export async function scheduleReminders(): Promise<void> {
     await Notifications.scheduleNotificationAsync({
       identifier: `${HYDRATION_PREFIX}${hour}-${minute}`,
       content: {
-        title: REMINDER_TITLE,
-        body: REMINDER_BODIES[variant++ % REMINDER_BODIES.length],
+        title: tr('notif.reminderTitle'),
+        body: tr(REMINDER_BODY_KEYS[variant++ % REMINDER_BODY_KEYS.length]!),
         data: { route: '/unlock' },
         categoryIdentifier: CHANNEL_ID,
       },
@@ -123,8 +129,8 @@ export async function scheduleTrialEndReminder(): Promise<void> {
     await Notifications.scheduleNotificationAsync({
       identifier: TRIAL_REMINDER_ID,
       content: {
-        title: 'Ton essai gratuit se termine dans 2 jours',
-        body: 'Comme promis, on te prévient. Tu peux annuler en 2 taps, ou ne rien faire pour continuer.',
+        title: tr('notif.trialEndTitle'),
+        body: tr('notif.trialEndBody'),
         categoryIdentifier: CHANNEL_ID,
       },
       trigger: {

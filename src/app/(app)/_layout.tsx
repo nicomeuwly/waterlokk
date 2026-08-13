@@ -6,15 +6,17 @@ import { BlurView } from 'expo-blur';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Droplets, BarChart3, Settings, type LucideIcon } from 'lucide-react-native';
 import { selectionTick } from '@/lib/haptics';
+import { useLocale } from '@/providers/LocaleProvider';
+import type { TranslationKey } from '@/core/i18n';
 import { Colors, Fonts, Motion } from '@/theme';
 
 const BAR_HEIGHT = 64;
 const BAR_PAD = 6;
 
-const TABS: Record<string, { icon: LucideIcon; label: string }> = {
-  home: { icon: Droplets, label: 'Accueil' },
-  history: { icon: BarChart3, label: 'Régularité' },
-  settings: { icon: Settings, label: 'Réglages' },
+const TABS: Record<string, { icon: LucideIcon; labelKey: TranslationKey }> = {
+  home: { icon: Droplets, labelKey: 'tabs.home' },
+  history: { icon: BarChart3, labelKey: 'tabs.history' },
+  settings: { icon: Settings, labelKey: 'tabs.settings' },
 };
 
 // Structural subset of React Navigation's BottomTabBarProps — expo-router
@@ -30,6 +32,7 @@ interface TabBarProps {
 // Floating glass island: detached from the screen edge so the water flows
 // behind and around it, with a dark pill that springs between tabs.
 function FloatingTabBar({ state, navigation }: TabBarProps) {
+  const { t } = useLocale();
   const insets = useSafeAreaInsets();
   const [barW, setBarW] = useState(0);
   const segW = barW > 0 ? (barW - BAR_PAD * 2) / state.routes.length : 0;
@@ -70,7 +73,7 @@ function FloatingTabBar({ state, navigation }: TabBarProps) {
                 style={styles.item}
                 accessibilityRole="button"
                 accessibilityState={{ selected: focused }}
-                accessibilityLabel={tab.label}
+                accessibilityLabel={t(tab.labelKey)}
                 onPress={() => {
                   const event = navigation.emit({
                     type: 'tabPress',
@@ -85,7 +88,7 @@ function FloatingTabBar({ state, navigation }: TabBarProps) {
               >
                 <Icon size={21} color={focused ? Colors.white : Colors.textSecondary} strokeWidth={2.2} />
                 <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </Text>
               </Pressable>
             );

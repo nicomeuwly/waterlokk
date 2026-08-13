@@ -91,11 +91,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         ios: {
           appGroup: 'group.com.nicomeuwly.waterlokk.blocker',
+          // These are the FALLBACK strings only. The plugin substitutes them
+          // into the extension's Swift source at prebuild, so they are
+          // compile-time constants — but the library is patched (see
+          // patches/expo-app-blocker+*.patch) to prefer a translated copy the
+          // app writes into the shared App Group on every launch
+          // (syncShieldStrings). What is below is what a user would see if the
+          // shield somehow fired before the app had ever run, so it stays
+          // English: the widest-reach language for an unknown user.
+          // Edit the real copy in src/core/i18n/*.ts under `shield.*`.
           shield: {
-            title: "À l'eau, c'est l'heure 💧",
-            subtitle: '{appName} attendra que tu aies bu.',
-            primaryButtonLabel: 'Boire ma dose',
-            secondaryButtonLabel: 'Pas maintenant',
+            title: 'Water break 💧',
+            subtitle: '{appName} is waiting until you drink.',
+            primaryButtonLabel: 'Drink my dose',
+            secondaryButtonLabel: 'Not now',
             primaryButtonColor: '#0B3D5C',
             titleColor: '#FFFFFF',
             subtitleColor: '#B8CDD9',
@@ -103,16 +112,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
             backgroundBlurStyle: null,
             // Transitional shield shown if a blocked app is reopened while
             // the temporary unlock is still propagating.
-            tempUnlockTitle: 'C’est tout bon !',
-            tempUnlockSubtitle: 'Ta pause s’active. Réessaie dans une seconde.',
+            tempUnlockTitle: 'All set!',
+            tempUnlockSubtitle: 'Your break is starting. Try again in a second.',
             tempUnlockButtonLabel: 'OK',
           },
           // iOS forbids extensions from launching apps: tapping "Boire ma
           // dose" on the shield posts this notification, and tapping IT
           // opens WaterLokk on /unlock. This copy is the bridge.
           notification: {
-            title: 'Ta dose t’attend 💧',
-            body: 'Touche ici : tu bois, tout se débloque.',
+            title: 'Your dose is waiting 💧',
+            body: 'Tap here: drink, and everything unlocks.',
           },
         },
       },

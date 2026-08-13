@@ -8,10 +8,12 @@ import { Button } from '@/components/Button';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { getSetting } from '@/data/settings';
 import { calculerObjectifQuotidien } from '@/core/hydration';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts, Motion } from '@/theme';
 
 export default function GoalRevealScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const router = useRouter();
   const [goal, setGoal] = useState(2000);
   const [reminders, setReminders] = useState(9);
@@ -44,8 +46,8 @@ export default function GoalRevealScreen() {
   return (
     <View style={styles.container}>
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
-        <Text style={styles.eyebrow}>TON RITUEL EST PRÊT</Text>
-        <Text style={styles.title}>{"On y est. Voici ta journée d'hydratation."}</Text>
+        <Text style={styles.eyebrow}>{t('goalReveal.eyebrow')}</Text>
+        <Text style={styles.title}>{t('goalReveal.title')}</Text>
 
         <Animated.View
           style={[styles.waterContainer, revealStyle]}
@@ -57,10 +59,10 @@ export default function GoalRevealScreen() {
           <WaterLevel pct={72} width={containerSize.w} height={containerSize.h} />
           <View style={styles.goalOverlay}>
             <View style={styles.goalCard}>
-              <Text style={styles.goalCardLabel}>OBJECTIF QUOTIDIEN</Text>
+              <Text style={styles.goalCardLabel}>{t('goalReveal.goalLabel')}</Text>
               <View style={styles.goalCardRow}>
                 <AnimatedNumber from={0} value={goal} style={styles.goalNumber} duration={900} />
-                <Text style={styles.goalUnit}>ml</Text>
+                <Text style={styles.goalUnit}>{t('common.ml')}</Text>
               </View>
             </View>
           </View>
@@ -69,19 +71,19 @@ export default function GoalRevealScreen() {
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{reminders}</Text>
-            <Text style={styles.metricLabel}>rappels/jour</Text>
+            <Text style={styles.metricLabel}>{t('goalReveal.remindersPerDay')}</Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{intervalLabel}</Text>
-            <Text style={styles.metricLabel}>rythme</Text>
+            <Text style={styles.metricLabel}>{t('goalReveal.pace')}</Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{wakeStr}</Text>
-            <Text style={styles.metricLabel}>démarrage</Text>
+            <Text style={styles.metricLabel}>{t('goalReveal.start')}</Text>
           </View>
         </View>
 
-        <Button label="Continuer" onPress={() => router.push('/onboarding/paywall')} />
+        <Button label={t('common.continue')} onPress={() => router.push('/onboarding/paywall')} />
       </View>
     </View>
   );
@@ -118,7 +120,9 @@ const styles = StyleSheet.create({
   },
   goalCardLabel: { fontSize: 12.5, fontFamily: Fonts.bold, letterSpacing: 1.5, color: '#9DAAB2' },
   goalCardRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7, marginTop: 6 },
-  goalNumber: { fontFamily: Fonts.bold, fontSize: 62, letterSpacing: -2, color: '#0B3D5C', lineHeight: 66 },
+  // lineHeight omitted on purpose: AnimatedNumber strips it so the number
+  // shares a baseline with its unit.
+  goalNumber: { fontFamily: Fonts.bold, fontSize: 62, letterSpacing: -2, color: '#0B3D5C' },
   goalUnit: { fontFamily: Fonts.medium, fontSize: 20, color: '#5C6F7A' },
   metricsRow: { flexDirection: 'row', gap: 10, marginTop: 16, marginBottom: 18 },
   metricCard: {

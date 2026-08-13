@@ -9,11 +9,13 @@ import { Button } from '@/components/Button';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { setSetting } from '@/data/settings';
 import { calculerObjectifQuotidien } from '@/core/hydration';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts } from '@/theme';
 
 export default function WeightScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const [weight, setWeight] = useState(70);
   const goal = calculerObjectifQuotidien(weight);
   const tubePct = Math.max(8, Math.min(100, Math.round((goal - 1300) / (4200 - 1300) * 100)));
@@ -28,14 +30,14 @@ export default function WeightScreen() {
       <View style={[styles.inner, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
         <OnboardingHeader step={1} />
 
-        <Text style={styles.title}>Quel est ton poids ?</Text>
-        <Text style={styles.subtitle}>{"On en déduit ton objectif d'hydratation quotidien."}</Text>
+        <Text style={styles.title}>{t('weight.title')}</Text>
+        <Text style={styles.subtitle}>{t('weight.subtitle')}</Text>
 
         <View style={styles.goalSection}>
-          <Text style={styles.goalLabel}>OBJECTIF QUOTIDIEN</Text>
+          <Text style={styles.goalLabel}>{t('weight.goalLabel')}</Text>
           <View style={styles.goalRow}>
             <AnimatedNumber value={goal} style={styles.goalNumber} duration={350} />
-            <Text style={styles.goalUnit}>ml</Text>
+            <Text style={styles.goalUnit}>{t('common.ml')}</Text>
           </View>
           <View style={styles.tubeWrapper}>
             <WaterLevel pct={tubePct} width={120} height={150} />
@@ -44,7 +46,7 @@ export default function WeightScreen() {
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardLabel}>Poids</Text>
+            <Text style={styles.cardLabel}>{t('weight.cardLabel')}</Text>
             <Text style={styles.cardValue}>{weight} kg</Text>
           </View>
           <Slider
@@ -57,7 +59,7 @@ export default function WeightScreen() {
             minimumTrackTintColor="#0B3D5C"
             maximumTrackTintColor="#DCE6EB"
             thumbTintColor="#0B3D5C"
-            accessibilityLabel="Sélectionner ton poids en kilogrammes"
+            accessibilityLabel={t('weight.a11ySlider')}
           />
           <View style={styles.sliderLabels}>
             <Text style={styles.sliderLabel}>30</Text>
@@ -65,7 +67,7 @@ export default function WeightScreen() {
           </View>
         </View>
 
-        <Button label="Continuer" onPress={() => void handleNext()} style={styles.btn} />
+        <Button label={t('common.continue')} onPress={() => void handleNext()} style={styles.btn} />
       </View>
     </View>
   );
@@ -79,7 +81,9 @@ const styles = StyleSheet.create({
   goalSection: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   goalLabel: { fontSize: 13, fontFamily: Fonts.bold, letterSpacing: 1.5, color: Colors.textTertiary },
   goalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  goalNumber: { fontFamily: Fonts.bold, fontSize: 64, letterSpacing: -2, color: Colors.primaryDark, lineHeight: 68 },
+  // lineHeight omitted on purpose: AnimatedNumber strips it so the number
+  // shares a baseline with its unit.
+  goalNumber: { fontFamily: Fonts.bold, fontSize: 64, letterSpacing: -2, color: Colors.primaryDark },
   goalUnit: { fontFamily: Fonts.medium, fontSize: 22, color: Colors.textSecondary },
   // The vessel: a visible container so the water doesn't float in mid-air —
   // same treatment as the goal-reveal recap.

@@ -7,13 +7,15 @@ import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { setSetting, getSetting } from '@/data/settings';
 import { selectionTick } from '@/lib/haptics';
+import { useLocale } from '@/providers/LocaleProvider';
+import type { TranslationKey } from '@/core/i18n';
 import { Colors, Fonts } from '@/theme';
 
 const OPTIONS = [
-  { label: 'Toutes les 1 h', sublabel: 'le plus régulier', value: 60 },
-  { label: 'Toutes les 1 h 30', sublabel: 'équilibré', value: 90 },
-  { label: 'Toutes les 2 h', sublabel: 'discret', value: 120 },
-];
+  { labelKey: 'interval.every1h', subKey: 'interval.mostRegular', value: 60 },
+  { labelKey: 'interval.every1h30', subKey: 'interval.balanced', value: 90 },
+  { labelKey: 'interval.every2h', subKey: 'interval.discreet', value: 120 },
+] as const satisfies readonly { labelKey: TranslationKey; subKey: TranslationKey; value: number }[];
 
 function fmtHM(totalMin: number): string {
   const h = Math.floor(totalMin / 60) % 24;
@@ -23,6 +25,7 @@ function fmtHM(totalMin: number): string {
 
 export default function IntervalScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const router = useRouter();
   const [selected, setSelected] = useState(90);
   // Real active window, saved on the previous (schedule) screen.
@@ -53,8 +56,8 @@ export default function IntervalScreen() {
       <View style={[styles.safeArea, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
         <OnboardingHeader step={3} />
 
-        <Text style={styles.title}>À quelle fréquence ?</Text>
-        <Text style={styles.subtitle}>{"À intervalle régulier, ton téléphone se verrouille jusqu'à ce que tu boives."}</Text>
+        <Text style={styles.title}>{t('interval.title')}</Text>
+        <Text style={styles.subtitle}>{t('interval.subtitle')}</Text>
 
         <View style={styles.options}>
           {OPTIONS.map((opt) => {
@@ -73,21 +76,24 @@ export default function IntervalScreen() {
                 ]}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: isActive }}
-                accessibilityLabel={opt.label}
+                accessibilityLabel={t(opt.labelKey)}
               >
-                <Text style={styles.optLabel}>{opt.label}</Text>
-                <Text style={styles.optSub}>{opt.sublabel}</Text>
+                <Text style={styles.optLabel}>{t(opt.labelKey)}</Text>
+                <Text style={styles.optSub}>{t(opt.subKey)}</Text>
               </PressableScale>
             );
           })}
         </View>
 
         <Text style={styles.info}>
-          Soit <Text style={styles.infoBold}>≈ {reminders} rappels</Text> entre{' '}
-          <Text style={styles.infoBold}>{fmtHM(range.wake)}</Text> et <Text style={styles.infoBold}>{fmtHM(range.sleep)}</Text>
+          {t('interval.summary', {
+            count: reminders,
+            start: fmtHM(range.wake),
+            end: fmtHM(range.sleep),
+          })}
         </Text>
 
-        <Button label="Continuer" onPress={() => void handleNext()} />
+        <Button label={t('common.continue')} onPress={() => void handleNext()} />
       </View>
     </View>
   );

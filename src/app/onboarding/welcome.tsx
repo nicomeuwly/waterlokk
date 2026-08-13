@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { WaterLevel } from '@/components/WaterLevel';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts, Radius } from '@/theme';
 
 const { width: W, height: H } = Dimensions.get('window');
@@ -25,6 +26,7 @@ function DropletLogo() {
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
 
   return (
     <View style={styles.container}>
@@ -45,9 +47,9 @@ export default function WelcomeScreen() {
 
         {/* Headline + body */}
         <View style={styles.content}>
-          <Text style={styles.headline}>Bois.{'\n'}Débloque.{'\n'}Avance.</Text>
+          <Text style={styles.headline}>{t('welcome.headline')}</Text>
           <Text style={styles.body}>
-            {"Un rituel d'hydratation, pas un compteur. À chaque rappel, ton téléphone se verrouille. Bois ta dose d'eau et il se déverrouille, tout simplement."}
+            {t('welcome.body')}
           </Text>
         </View>
 
@@ -59,7 +61,7 @@ export default function WelcomeScreen() {
           style={styles.primaryBtn}
           haptic
           accessibilityRole="button"
-          accessibilityLabel="Commencer"
+          accessibilityLabel={t('welcome.cta')}
         >
           <Text style={styles.primaryBtnText}>Commencer</Text>
         </PressableScale>

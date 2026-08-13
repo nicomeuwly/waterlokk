@@ -12,6 +12,7 @@ import {
   pickAndConfigureBlockedApps,
 } from '@/services/blocker';
 import { getSetting } from '@/data/settings';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts } from '@/theme';
 
 // The active window scopes the native block schedule; sleep rounds up so the
@@ -27,24 +28,25 @@ async function getActiveWindowHours(): Promise<{ wake: number; sleep: number }> 
 
 // iOS-specific: how Screen Time / Family Controls works
 function IOSExplainer() {
+  const { t } = useLocale();
   return (
     <View style={styles.steps}>
       <View style={styles.step}>
         <View style={styles.stepNum}><Text style={styles.stepNumTxt}>1</Text></View>
         <Text style={styles.stepTxt}>
-          {"Le système te demandera l'accès au "}<Text style={styles.stepBold}>{"Temps d'écran"}</Text>{". C'est la fonctionnalité Apple qui permet de bloquer des apps."}
+          {t('screenTime.step1Ios')}
         </Text>
       </View>
       <View style={styles.step}>
         <View style={styles.stepNum}><Text style={styles.stepNumTxt}>2</Text></View>
         <Text style={styles.stepTxt}>
-          WaterLokk ne peut voir <Text style={styles.stepBold}>aucune de tes données</Text>{" de Temps d'écran. Il se contente d'activer le verrou au bon moment."}
+          {t('screenTime.step2Ios')}
         </Text>
       </View>
       <View style={styles.step}>
         <View style={styles.stepNum}><Text style={styles.stepNumTxt}>3</Text></View>
         <Text style={styles.stepTxt}>
-          Tu pourras désactiver cette autorisation à tout moment dans <Text style={styles.stepBold}>{"Réglages → Temps d'écran"}</Text>.
+          {t('screenTime.step3Ios')}
         </Text>
       </View>
     </View>
@@ -53,24 +55,25 @@ function IOSExplainer() {
 
 // Android-specific: overlay + usage stats
 function AndroidExplainer() {
+  const { t } = useLocale();
   return (
     <View style={styles.steps}>
       <View style={styles.step}>
         <View style={styles.stepNum}><Text style={styles.stepNumTxt}>1</Text></View>
         <Text style={styles.stepTxt}>
-          <Text style={styles.stepBold}>Afficher par-dessus les autres apps</Text>{" : c'est ce qui permet d'afficher l'écran de verrou au moment du rappel."}
+          {t('screenTime.step1Android')}
         </Text>
       </View>
       <View style={styles.step}>
         <View style={styles.stepNum}><Text style={styles.stepNumTxt}>2</Text></View>
         <Text style={styles.stepTxt}>
-          <Text style={styles.stepBold}>{"Accès à l'utilisation des apps"}</Text> : pour détecter quand une app est ouverte et appliquer le verrou.
+          {t('screenTime.step2Android')}
         </Text>
       </View>
       <View style={styles.step}>
         <View style={styles.stepNum}><Text style={styles.stepNumTxt}>3</Text></View>
         <Text style={styles.stepTxt}>
-          Ces autorisations se gèrent dans les <Text style={styles.stepBold}>Réglages système</Text>{" d'Android. On t'y emmène directement."}
+          {t('screenTime.step3Android')}
         </Text>
       </View>
     </View>
@@ -79,6 +82,7 @@ function AndroidExplainer() {
 
 export default function ScreenTimeScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const isIOS = Platform.OS === 'ios';
@@ -126,12 +130,12 @@ export default function ScreenTimeScreen() {
               <Text style={styles.eyebrow}>VERROU DES APPS</Text>
             </View>
             <Text style={styles.title}>
-              {isIOS ? "Autoriser l'accès au Temps d'écran" : 'Autorisations de blocage'}
+              {isIOS ? t('screenTime.titleIos') : t('screenTime.titleAndroid')}
             </Text>
             <Text style={styles.body}>
               {isIOS
-                ? "Une autorisation système est nécessaire pour verrouiller tes apps au moment des rappels. Sans elle, l'app fonctionne, mais sans le verrou."
-                : 'Pour bloquer tes apps au moment des rappels, WaterLokk a besoin de deux autorisations dans les réglages Android.'}
+                ? t('screenTime.bodyIos')
+                : t('screenTime.bodyAndroid')}
             </Text>
           </View>
 
@@ -140,7 +144,7 @@ export default function ScreenTimeScreen() {
 
         <View style={styles.actions}>
           {isIOS ? (
-            <Button label="Autoriser l'accès" onPress={() => void handleGrant()} loading={loading} />
+            <Button label={t('screenTime.grant')} onPress={() => void handleGrant()} loading={loading} />
           ) : (
             <View style={styles.androidBtns}>
               <Button label="Overlay" onPress={() => void handleGrant()} style={styles.btnHalf} />

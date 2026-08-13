@@ -28,6 +28,33 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
       ?? UIImage(contentsOfFile: bundle.path(forResource: "shield-icon", ofType: "png") ?? "")
   }
 
+  // WaterLokk patch — localised shield copy.
+  //
+  // The plugin bakes the strings above into this extension at prebuild, so
+  // they are compile-time constants: the shield would speak one language for
+  // everyone while the rest of the app follows the device. The app writes a
+  // translated copy into the shared App Group (see setShieldStrings), and
+  // these lookups prefer it, falling back to the compiled value when nothing
+  // has been written yet (first launch before the app has run).
+  private let localizedCopyKey = "appBlocker.localizedShieldCopy.v1"
+
+  private func localized(_ field: String, fallback: String) -> String {
+    guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
+          let copy = defaults.dictionary(forKey: localizedCopyKey),
+          let value = copy[field] as? String,
+          !value.isEmpty
+    else { return fallback }
+    return value
+  }
+
+  private var localizedTitle: String { localized("title", fallback: shieldTitle) }
+  private var localizedSubtitle: String { localized("subtitle", fallback: shieldSubtitle) }
+  private var localizedPrimaryButton: String { localized("primaryButtonLabel", fallback: shieldPrimaryButtonLabel) }
+  private var localizedSecondaryButton: String { localized("secondaryButtonLabel", fallback: shieldSecondaryButtonLabel) }
+  private var localizedTempUnlockTitle: String { localized("tempUnlockTitle", fallback: shieldTempUnlockTitle) }
+  private var localizedTempUnlockSubtitle: String { localized("tempUnlockSubtitle", fallback: shieldTempUnlockSubtitle) }
+  private var localizedTempUnlockButton: String { localized("tempUnlockButtonLabel", fallback: shieldTempUnlockButtonLabel) }
+
   private func getBlockedAppCount() -> Int {
     guard let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return 0 }
     guard let config = defaults.dictionary(forKey: "appBlocker.blockConfiguration.v1") else { return 0 }
@@ -89,9 +116,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         backgroundBlurStyle: shieldBlurStyle,
         backgroundColor: shieldBackgroundColor,
         icon: mascotIcon,
-        title: ShieldConfiguration.Label(text: shieldTempUnlockTitle, color: shieldTitleColor),
-        subtitle: ShieldConfiguration.Label(text: shieldTempUnlockSubtitle, color: shieldSubtitleColor),
-        primaryButtonLabel: ShieldConfiguration.Label(text: shieldTempUnlockButtonLabel, color: .white),
+        title: ShieldConfiguration.Label(text: localizedTempUnlockTitle, color: shieldTitleColor),
+        subtitle: ShieldConfiguration.Label(text: localizedTempUnlockSubtitle, color: shieldSubtitleColor),
+        primaryButtonLabel: ShieldConfiguration.Label(text: localizedTempUnlockButton, color: .white),
         primaryButtonBackgroundColor: shieldPrimaryButtonColor,
         secondaryButtonLabel: nil
       )
@@ -105,19 +132,20 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     // The plugin replaces this placeholder with a Swift string literal
     // containing `\(count)` interpolation, or `""` when the user opted out.
     let context = count > 1 ? " You have \(count) apps blocked." : ""
-    let subtitle = shieldSubtitle.replacingOccurrences(of: "{appName}", with: appName) + context
+    let subtitle = localizedSubtitle.replacingOccurrences(of: "{appName}", with: appName) + context
 
-    let hasSecondary = !shieldSecondaryButtonLabel.isEmpty && shieldSecondaryButtonLabel != "none"
+    let secondaryLabel = localizedSecondaryButton
+    let hasSecondary = !secondaryLabel.isEmpty && secondaryLabel != "none"
 
     return ShieldConfiguration(
       backgroundBlurStyle: shieldBlurStyle,
       backgroundColor: shieldBackgroundColor,
       icon: mascotIcon,
-      title: ShieldConfiguration.Label(text: shieldTitle, color: shieldTitleColor),
+      title: ShieldConfiguration.Label(text: localizedTitle, color: shieldTitleColor),
       subtitle: ShieldConfiguration.Label(text: subtitle, color: shieldSubtitleColor),
-      primaryButtonLabel: ShieldConfiguration.Label(text: shieldPrimaryButtonLabel, color: .white),
+      primaryButtonLabel: ShieldConfiguration.Label(text: localizedPrimaryButton, color: .white),
       primaryButtonBackgroundColor: shieldPrimaryButtonColor,
-      secondaryButtonLabel: hasSecondary ? ShieldConfiguration.Label(text: shieldSecondaryButtonLabel, color: shieldSubtitleColor) : nil
+      secondaryButtonLabel: hasSecondary ? ShieldConfiguration.Label(text: secondaryLabel, color: shieldSubtitleColor) : nil
     )
   }
 

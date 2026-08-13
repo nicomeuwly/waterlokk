@@ -1,8 +1,228 @@
+diff --git a/node_modules/expo-app-blocker/ios/ExpoAppBlockerConfig.swift b/node_modules/expo-app-blocker/ios/ExpoAppBlockerConfig.swift
+index a9c2efc..70b4079 100644
+--- a/node_modules/expo-app-blocker/ios/ExpoAppBlockerConfig.swift
++++ b/node_modules/expo-app-blocker/ios/ExpoAppBlockerConfig.swift
+@@ -13,7 +13,16 @@ public struct ExpoAppBlockerConfig {
+     if let appGroup = UserDefaults.standard.string(forKey: "expo.appblocker.appGroup") {
+       return appGroup
+     }
+-    // Fallback - should be overridden
++    // WaterLokk patch — read the App Group the config plugin wrote into
++    // Info.plist. The fallback below guesses "group.<bundleId>", which is
++    // wrong whenever the group is suffixed (ours is ...waterlokk.blocker):
++    // the module then opens a suite the app has no entitlement for, so every
++    // shared write silently does nothing, while the extensions (which get the
++    // real identifier substituted at prebuild) read the correct one.
++    if let appGroup = Bundle.main.object(forInfoDictionaryKey: "ExpoAppBlockerAppGroup") as? String,
++       !appGroup.isEmpty {
++      return appGroup
++    }
+     return "group.\(Bundle.main.bundleIdentifier ?? "expo.app-blocker")"
+   }
+ }
+diff --git a/node_modules/expo-app-blocker/ios/ExpoAppBlockerModule.swift b/node_modules/expo-app-blocker/ios/ExpoAppBlockerModule.swift
+index 6a7f7c4..8822697 100644
+--- a/node_modules/expo-app-blocker/ios/ExpoAppBlockerModule.swift
++++ b/node_modules/expo-app-blocker/ios/ExpoAppBlockerModule.swift
+@@ -40,6 +40,7 @@ public class ExpoAppBlockerModule: Module {
+   // event count stays under this (Apple degrades with too many events).
+   private let maxUsageSteps = 60
+   private let pendingUnlockKey = "appBlocker.pendingUnlock.v1"
++  private let localizedShieldCopyKey = "appBlocker.localizedShieldCopy.v1"
+   private let pendingInterceptsKey = "appBlocker.pendingIntercepts.v1"
+   private let minimumTemporaryUnlockMinutes = 1
+   private var didLoadPersistedConfig = false
+@@ -193,6 +194,18 @@ public class ExpoAppBlockerModule: Module {
+       }
+     }
+ 
++    // WaterLokk patch — localised shield copy.
++    //
++    // The plugin bakes the shield strings into the extension at prebuild, so
++    // they cannot follow the device language on their own. The app writes a
++    // translated copy here; ShieldConfigurationExtension reads it and falls
++    // back to the compiled strings when this has never been written.
++    Function("setShieldStrings") { (copy: [String: String]) in
++      guard let defaults = self.sharedDefaults else { return }
++      defaults.set(copy, forKey: self.localizedShieldCopyKey)
++      defaults.synchronize()
++    }
++
+     Function("checkAndClearPendingUnlock") { () -> Bool in
+       guard let defaults = self.sharedDefaults else { return false }
+       let hasPending = defaults.bool(forKey: self.pendingUnlockKey)
+diff --git a/node_modules/expo-app-blocker/plugin/src/index.js b/node_modules/expo-app-blocker/plugin/src/index.js
+index 9b8ddd3..7d7271a 100644
+--- a/node_modules/expo-app-blocker/plugin/src/index.js
++++ b/node_modules/expo-app-blocker/plugin/src/index.js
+@@ -223,6 +223,12 @@ function withAppBlockerIOS(config, pluginConfig) {
+   });
+ 
+   config = withInfoPlist(config, (config) => {
++    // WaterLokk patch: expose the App Group to the app process. The native
++    // module otherwise falls back to guessing "group.<bundleId>", which is
++    // wrong whenever the group is suffixed (ours is ...waterlokk.blocker) —
++    // it then opens a suite the app has no entitlement for and every shared
++    // write silently no-ops.
++    config.modResults.ExpoAppBlockerAppGroup = appGroup;
+     config.modResults.BGTaskSchedulerPermittedIdentifiers = [
+       `${config.ios?.bundleIdentifier || "expo.app-blocker"}.relock`,
+     ];
+diff --git a/node_modules/expo-app-blocker/src/index.ts b/node_modules/expo-app-blocker/src/index.ts
+index 85ac78f..451674a 100644
+--- a/node_modules/expo-app-blocker/src/index.ts
++++ b/node_modules/expo-app-blocker/src/index.ts
+@@ -154,6 +154,34 @@ export function getBlockConfiguration(): IOSBlockConfiguration | null {
+   return NativeModule.getBlockConfiguration();
+ }
+ 
++/**
++ * WaterLokk patch — localised shield copy.
++ *
++ * The config plugin bakes the shield strings into the extension at prebuild,
++ * so they cannot follow the device language on their own. Writing them into
++ * the shared App Group lets ShieldConfigurationExtension pick them up; it
++ * falls back to the compiled strings until this is first called.
++ *
++ * `{appName}` in `subtitle` is still substituted by the extension.
++ */
++export interface ShieldStrings {
++  title?: string;
++  subtitle?: string;
++  primaryButtonLabel?: string;
++  secondaryButtonLabel?: string;
++  tempUnlockTitle?: string;
++  tempUnlockSubtitle?: string;
++  tempUnlockButtonLabel?: string;
++  /** Bridge notification posted when the shield's primary button is tapped. */
++  notificationTitle?: string;
++  notificationBody?: string;
++}
++
++export function setShieldStrings(copy: ShieldStrings): void {
++  if (Platform.OS !== "ios") return;
++  NativeModule.setShieldStrings(copy);
++}
++
+ export function clearAllBlocks(): void {
+   if (Platform.OS !== "ios") return;
+   NativeModule.clearAllBlocks();
+diff --git a/node_modules/expo-app-blocker/targets/ShieldAction/ShieldActionExtension.swift b/node_modules/expo-app-blocker/targets/ShieldAction/ShieldActionExtension.swift
+index 6010b25..db4f5c6 100644
+--- a/node_modules/expo-app-blocker/targets/ShieldAction/ShieldActionExtension.swift
++++ b/node_modules/expo-app-blocker/targets/ShieldAction/ShieldActionExtension.swift
+@@ -18,6 +18,22 @@ class ShieldActionExtension: ShieldActionDelegate {
+   private let notificationBody = "NOTIFICATION_BODY_PLACEHOLDER"
+   private let notificationAttachIcon = NOTIFICATION_ATTACH_ICON_PLACEHOLDER
+ 
++  // WaterLokk patch — localised bridge-notification copy.
++  //
++  // Same story as ShieldConfigurationExtension: the plugin bakes these in at
++  // prebuild, so the app writes a translated copy into the shared App Group
++  // and this prefers it, falling back to the compiled strings.
++  private let localizedCopyKey = "appBlocker.localizedShieldCopy.v1"
++
++  private func localized(_ field: String, fallback: String) -> String {
++    guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
++          let copy = defaults.dictionary(forKey: localizedCopyKey),
++          let value = copy[field] as? String,
++          !value.isEmpty
++    else { return fallback }
++    return value
++  }
++
+   override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+     handleAction(action, completionHandler: completionHandler)
+   }
+@@ -110,8 +126,8 @@ class ShieldActionExtension: ShieldActionDelegate {
+     let center = UNUserNotificationCenter.current()
+ 
+     let content = UNMutableNotificationContent()
+-    content.title = notificationTitle
+-    content.body = notificationBody
++    content.title = localized("notificationTitle", fallback: notificationTitle)
++    content.body = localized("notificationBody", fallback: notificationBody)
+     content.sound = .default
+     content.userInfo = ["link": "/unlock"]
+ 
 diff --git a/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift b/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift
-index 66a1c2f..36f7d12 100644
+index 66a1c2f..2ea11bc 100644
 --- a/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift
 +++ b/node_modules/expo-app-blocker/targets/ShieldConfiguration/ShieldConfigurationExtension.swift
-@@ -126,7 +126,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
+@@ -28,6 +28,33 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
+       ?? UIImage(contentsOfFile: bundle.path(forResource: "shield-icon", ofType: "png") ?? "")
+   }
+ 
++  // WaterLokk patch — localised shield copy.
++  //
++  // The plugin bakes the strings above into this extension at prebuild, so
++  // they are compile-time constants: the shield would speak one language for
++  // everyone while the rest of the app follows the device. The app writes a
++  // translated copy into the shared App Group (see setShieldStrings), and
++  // these lookups prefer it, falling back to the compiled value when nothing
++  // has been written yet (first launch before the app has run).
++  private let localizedCopyKey = "appBlocker.localizedShieldCopy.v1"
++
++  private func localized(_ field: String, fallback: String) -> String {
++    guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
++          let copy = defaults.dictionary(forKey: localizedCopyKey),
++          let value = copy[field] as? String,
++          !value.isEmpty
++    else { return fallback }
++    return value
++  }
++
++  private var localizedTitle: String { localized("title", fallback: shieldTitle) }
++  private var localizedSubtitle: String { localized("subtitle", fallback: shieldSubtitle) }
++  private var localizedPrimaryButton: String { localized("primaryButtonLabel", fallback: shieldPrimaryButtonLabel) }
++  private var localizedSecondaryButton: String { localized("secondaryButtonLabel", fallback: shieldSecondaryButtonLabel) }
++  private var localizedTempUnlockTitle: String { localized("tempUnlockTitle", fallback: shieldTempUnlockTitle) }
++  private var localizedTempUnlockSubtitle: String { localized("tempUnlockSubtitle", fallback: shieldTempUnlockSubtitle) }
++  private var localizedTempUnlockButton: String { localized("tempUnlockButtonLabel", fallback: shieldTempUnlockButtonLabel) }
++
+   private func getBlockedAppCount() -> Int {
+     guard let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return 0 }
+     guard let config = defaults.dictionary(forKey: "appBlocker.blockConfiguration.v1") else { return 0 }
+@@ -89,9 +116,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
+         backgroundBlurStyle: shieldBlurStyle,
+         backgroundColor: shieldBackgroundColor,
+         icon: mascotIcon,
+-        title: ShieldConfiguration.Label(text: shieldTempUnlockTitle, color: shieldTitleColor),
+-        subtitle: ShieldConfiguration.Label(text: shieldTempUnlockSubtitle, color: shieldSubtitleColor),
+-        primaryButtonLabel: ShieldConfiguration.Label(text: shieldTempUnlockButtonLabel, color: .white),
++        title: ShieldConfiguration.Label(text: localizedTempUnlockTitle, color: shieldTitleColor),
++        subtitle: ShieldConfiguration.Label(text: localizedTempUnlockSubtitle, color: shieldSubtitleColor),
++        primaryButtonLabel: ShieldConfiguration.Label(text: localizedTempUnlockButton, color: .white),
+         primaryButtonBackgroundColor: shieldPrimaryButtonColor,
+         secondaryButtonLabel: nil
+       )
+@@ -105,19 +132,20 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
+     // The plugin replaces this placeholder with a Swift string literal
+     // containing `\(count)` interpolation, or `""` when the user opted out.
+     let context = count > 1 ? SHIELD_COUNT_SUFFIX_SWIFT_PLACEHOLDER : ""
+-    let subtitle = shieldSubtitle.replacingOccurrences(of: "{appName}", with: appName) + context
++    let subtitle = localizedSubtitle.replacingOccurrences(of: "{appName}", with: appName) + context
+ 
+-    let hasSecondary = !shieldSecondaryButtonLabel.isEmpty && shieldSecondaryButtonLabel != "none"
++    let secondaryLabel = localizedSecondaryButton
++    let hasSecondary = !secondaryLabel.isEmpty && secondaryLabel != "none"
+ 
+     return ShieldConfiguration(
+       backgroundBlurStyle: shieldBlurStyle,
+       backgroundColor: shieldBackgroundColor,
+       icon: mascotIcon,
+-      title: ShieldConfiguration.Label(text: shieldTitle, color: shieldTitleColor),
++      title: ShieldConfiguration.Label(text: localizedTitle, color: shieldTitleColor),
+       subtitle: ShieldConfiguration.Label(text: subtitle, color: shieldSubtitleColor),
+-      primaryButtonLabel: ShieldConfiguration.Label(text: shieldPrimaryButtonLabel, color: .white),
++      primaryButtonLabel: ShieldConfiguration.Label(text: localizedPrimaryButton, color: .white),
+       primaryButtonBackgroundColor: shieldPrimaryButtonColor,
+-      secondaryButtonLabel: hasSecondary ? ShieldConfiguration.Label(text: shieldSecondaryButtonLabel, color: shieldSubtitleColor) : nil
++      secondaryButtonLabel: hasSecondary ? ShieldConfiguration.Label(text: secondaryLabel, color: shieldSubtitleColor) : nil
+     )
+   }
+ 
+@@ -126,7 +154,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
    }
  
    override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {

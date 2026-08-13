@@ -7,10 +7,12 @@ import { Button } from '@/components/Button';
 import { OnboardingHeader } from '@/components/OnboardingHeader';
 import { requestPermissions, canAskAgain, scheduleReminders } from '@/services/notifications';
 import { setSetting } from '@/data/settings';
+import { useLocale } from '@/providers/LocaleProvider';
 import { Colors, Fonts } from '@/theme';
 
 export default function NotificationsPrimeScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const router = useRouter();
 
   async function handleActivate() {
@@ -40,9 +42,9 @@ export default function NotificationsPrimeScreen() {
             <Bell size={32} color={Colors.white} strokeWidth={2} />
           </View>
 
-          <Text style={styles.title}>{"Le verrou, c'est le cœur du rituel."}</Text>
+          <Text style={styles.title}>{t('notifPrime.title')}</Text>
           <Text style={styles.body}>
-            {"Sans rappel, pas de verrou. WaterLokk verrouille ton téléphone au bon moment. Pour le rouvrir, tu bois juste ce qu'il te faut, ni trop ni trop peu."}
+            {t('notifPrime.body')}
           </Text>
 
           <View style={styles.previewCard}>
@@ -52,15 +54,16 @@ export default function NotificationsPrimeScreen() {
             <View style={styles.previewText}>
               <View style={styles.previewTopRow}>
                 <Text style={styles.previewApp}>WaterLokk</Text>
-                <Text style={styles.previewTime}>maintenant</Text>
+                <Text style={styles.previewTime}>{t('common.now')}</Text>
               </View>
-              <Text style={styles.previewMsg}>Stop le scroll. Une dose d’eau et ton tel est à toi.</Text>
+              {/* Same string the real reminder uses — the preview must not drift. */}
+              <Text style={styles.previewMsg}>{t('notif.reminderBody1')}</Text>
             </View>
           </View>
         </View>
 
-        <Button label="Activer les rappels" onPress={() => void handleActivate()} />
-        <Button label="Plus tard" variant="ghost" onPress={handleLater} style={styles.skipBtn} />
+        <Button label={t('notifPrime.activate')} onPress={() => void handleActivate()} />
+        <Button label={t('common.later')} variant="ghost" onPress={handleLater} style={styles.skipBtn} />
       </View>
     </View>
   );

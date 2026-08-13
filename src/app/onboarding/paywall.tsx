@@ -11,6 +11,8 @@ import { purchaseMonthly, purchaseYearly, restorePurchases } from '@/services/pu
 import { scheduleTrialEndReminder } from '@/services/notifications';
 import { setSetting } from '@/data/settings';
 import { selectionTick } from '@/lib/haptics';
+import { useLocale } from '@/providers/LocaleProvider';
+import type { TranslationKey } from '@/core/i18n';
 import { Colors, Fonts, Radius, Shadow } from '@/theme';
 
 function DropletIcon() {
@@ -22,11 +24,11 @@ function DropletIcon() {
   );
 }
 
-const FEATURES = [
-  'Ton téléphone se verrouille à chaque rappel',
-  'Dose adaptée à la météo et à ta soif',
-  'Ta série de jours, sans prise de tête',
-];
+const FEATURE_KEYS = [
+  'paywall.feature1',
+  'paywall.feature2',
+  'paywall.feature3',
+] as const satisfies readonly TranslationKey[];
 
 type Plan = 'monthly' | 'yearly';
 type Stage = 'intro' | 'offer';
@@ -34,21 +36,22 @@ type Stage = 'intro' | 'offer';
 // Blinkist-style trial timeline: showing exactly what happens and when
 // reduces the "will I get tricked into paying?" hesitation.
 function TrialTimeline({ chargeDateStr }: { chargeDateStr: string }) {
+  const { t } = useLocale();
   const steps: { icon: LucideIcon; title: string; text: string }[] = [
     {
       icon: LockOpen,
-      title: "Aujourd'hui",
-      text: 'Accès complet débloqué : verrou, doses et rituel.',
+      title: t('home.title'),
+      text: t('paywall.timelineTodayText'),
     },
     {
       icon: Bell,
-      title: 'Jour 5',
-      text: "On te prévient que l'essai touche à sa fin.",
+      title: t('paywall.timelineDay5'),
+      text: t('paywall.timelineDay5Text'),
     },
     {
       icon: CreditCard,
-      title: 'Jour 7',
-      text: `Premier prélèvement le ${chargeDateStr}, seulement si tu restes.`,
+      title: t('paywall.timelineDay7'),
+      text: t('paywall.timelineDay7Text', { date: chargeDateStr }),
     },
   ];
   return (
@@ -106,6 +109,7 @@ const tlStyles = StyleSheet.create({
 });
 
 export default function PaywallScreen() {
+  const { t, formatDayMonth } = useLocale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // 'app' when opened from inside the app (locked ritual card, settings) —
@@ -120,8 +124,7 @@ export default function PaywallScreen() {
   const now = new Date();
   const chargeDate = new Date(now);
   chargeDate.setDate(chargeDate.getDate() + 7);
-  const months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  const chargeDateStr = `${chargeDate.getDate()} ${months[chargeDate.getMonth()]} ${chargeDate.getFullYear()}`;
+  const chargeDateStr = formatDayMonth(chargeDate);
 
   async function handlePurchase() {
     setLoading(true);
@@ -132,11 +135,11 @@ export default function PaywallScreen() {
         await scheduleTrialEndReminder();
         await finishOnboarding();
       } else if (result === 'error') {
-        Alert.alert('Erreur', "L'achat n'a pas pu être complété. Réessaie dans un instant.");
+        Alert.alert(t('paywall.errorTitle'), t('paywall.errorBody'));
       }
       // 'cancelled': the user closed the payment sheet — nothing to say.
     } catch {
-      Alert.alert('Erreur', "L'achat n'a pas pu être complété. Réessaie dans un instant.");
+      Alert.alert(t('paywall.errorTitle'), t('paywall.errorBody'));
     } finally {
       setLoading(false);
     }
@@ -145,7 +148,7 @@ export default function PaywallScreen() {
   async function handleRestore() {
     const ok = await restorePurchases();
     if (ok) await finishOnboarding();
-    else Alert.alert('Aucun achat trouvé', 'Aucun abonnement actif à restaurer.');
+    else Alert.alert(t('settings.noPurchaseTitle'), t('settings.noPurchaseBody'));
   }
 
   async function finishOnboarding() {
@@ -173,16 +176,16 @@ export default function PaywallScreen() {
             <Text style={styles.logoText}>WaterLokk</Text>
           </View>
 
-          <Text style={styles.title}>Essaie WaterLokk{'\n'}gratuitement</Text>
-          <Text style={styles.introSub}>7 jours pour installer le rituel. Sans engagement.</Text>
+          <Text style={styles.title}>{t('paywall.introTitle')}</Text>
+          <Text style={styles.introSub}>{t('paywall.introSub')}</Text>
 
           <View style={styles.features}>
-            {FEATURES.map((f) => (
+            {FEATURE_KEYS.map((f) => (
               <View key={f} style={styles.featureRow}>
                 <View style={styles.checkCircle}>
                   <Check size={15} color={Colors.primaryDark} strokeWidth={2.8} />
                 </View>
-                <Text style={styles.featureText}>{f}</Text>
+                <Text style={styles.featureText}>{t(f)}</Text>
               </View>
             ))}
           </View>
@@ -196,11 +199,11 @@ export default function PaywallScreen() {
             accessibilityRole="button"
             accessibilityLabel="Continuer"
           >
-            <Text style={styles.ctaText}>Continuer</Text>
+            <Text style={styles.ctaText}>{t('common.continue')}</Text>
             <ChevronRight size={19} color={Colors.white} strokeWidth={2.6} />
           </PressableScale>
           {fromApp && (
-            <Button label="Pas maintenant" variant="ghost" onPress={() => void finishOnboarding()} style={styles.skipBtn} />
+            <Button label={t('paywall.skipApp')} variant="ghost" onPress={() => void finishOnboarding()} style={styles.skipBtn} />
           )}
         </Animated.View>
       </View>
@@ -219,7 +222,7 @@ export default function PaywallScreen() {
           <Text style={styles.logoText}>WaterLokk</Text>
         </View>
 
-        <Text style={styles.title}>Choisis ton plan</Text>
+        <Text style={styles.title}>{t('paywall.planTitle')}</Text>
 
         {/* What happens, and when — risk reduction beats persuasion */}
         <TrialTimeline chargeDateStr={chargeDateStr} />
@@ -239,8 +242,8 @@ export default function PaywallScreen() {
           >
             <View style={styles.planCardTop}>
               <View>
-                <Text style={[styles.planName, selectedPlan === 'yearly' && styles.planNameActive]}>Annuel</Text>
-                <Text style={styles.planPriceSub}>soit {yearlyMonthly} €/mois</Text>
+                <Text style={[styles.planName, selectedPlan === 'yearly' && styles.planNameActive]}>{t('paywall.planYearly')}</Text>
+                <Text style={styles.planPriceSub}>{t('paywall.planYearlyPerMonth', { price: yearlyMonthly })}</Text>
               </View>
               <View style={styles.planBadgeRow}>
                 <View style={styles.savingsBadge}>
@@ -253,7 +256,7 @@ export default function PaywallScreen() {
             </View>
             {selectedPlan === 'yearly' && (
               <Text style={styles.planLegal}>
-                Renouvellement automatique après les 7 jours gratuits. Premier prélèvement le <Text style={styles.planLegalBold}>{chargeDateStr}</Text>. Annulable à tout moment depuis les réglages.
+                {t('paywall.planLegal', { date: chargeDateStr })}
               </Text>
             )}
           </PressableScale>
@@ -270,14 +273,14 @@ export default function PaywallScreen() {
             accessibilityState={{ checked: selectedPlan === 'monthly' }}
           >
             <View style={styles.planCardTop}>
-              <Text style={[styles.planName, selectedPlan === 'monthly' && styles.planNameActive]}>Mensuel</Text>
+              <Text style={[styles.planName, selectedPlan === 'monthly' && styles.planNameActive]}>{t('paywall.planMonthly')}</Text>
               <View style={[styles.planBadge, selectedPlan === 'monthly' ? styles.planBadgeActive : styles.planBadgeInactive]}>
                 <Text style={[styles.planBadgeText, selectedPlan !== 'monthly' && styles.planBadgeTextDark]}>1,99 €/MOIS</Text>
               </View>
             </View>
             {selectedPlan === 'monthly' && (
               <Text style={styles.planLegal}>
-                Renouvellement automatique après les 7 jours gratuits. Premier prélèvement le <Text style={styles.planLegalBold}>{chargeDateStr}</Text>. Annulable à tout moment depuis les réglages.
+                {t('paywall.planLegal', { date: chargeDateStr })}
               </Text>
             )}
           </PressableScale>
@@ -289,15 +292,15 @@ export default function PaywallScreen() {
           haptic
           style={[styles.cta, loading && styles.ctaLoading]}
           accessibilityRole="button"
-          accessibilityLabel="Démarrer mes 7 jours gratuits"
+          accessibilityLabel={t('paywall.cta')}
         >
-          <Text style={styles.ctaText}>Démarrer mes 7 jours gratuits</Text>
+          <Text style={styles.ctaText}>{t('paywall.cta')}</Text>
           <ChevronRight size={19} color={Colors.white} strokeWidth={2.6} />
         </PressableScale>
-        <Text style={styles.ctaSub}>Sans engagement · Annule à tout moment</Text>
+        <Text style={styles.ctaSub}>{t('paywall.ctaSub')}</Text>
 
         <Button
-          label={fromApp ? 'Pas maintenant' : 'Peut-être plus tard'}
+          label={fromApp ? t('paywall.skipApp') : t('paywall.skipOnboarding')}
           variant="ghost"
           onPress={() => void finishOnboarding()}
           style={styles.skipBtn}
@@ -305,15 +308,15 @@ export default function PaywallScreen() {
 
         <View style={styles.legalRow}>
           <TouchableOpacity onPress={() => Linking.openURL('https://waterlokk.app/terms')} accessibilityRole="link">
-            <Text style={styles.legalLink}>CGU</Text>
+            <Text style={styles.legalLink}>{t('paywall.terms')}</Text>
           </TouchableOpacity>
           <Text style={styles.legalDot}>·</Text>
           <TouchableOpacity onPress={() => Linking.openURL('https://waterlokk.app/privacy')} accessibilityRole="link">
-            <Text style={styles.legalLink}>Confidentialité</Text>
+            <Text style={styles.legalLink}>{t('paywall.privacy')}</Text>
           </TouchableOpacity>
           <Text style={styles.legalDot}>·</Text>
           <TouchableOpacity onPress={handleRestore} accessibilityRole="button">
-            <Text style={styles.legalLink}>Restaurer</Text>
+            <Text style={styles.legalLink}>{t('paywall.restore')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

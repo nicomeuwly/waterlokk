@@ -25,6 +25,7 @@ import { getSetting } from '@/data/settings';
 import { getWeekStats } from '@/data/entries';
 import { calculerSerieEnCours } from '@/core/streak';
 import { useDatabase } from '@/providers/DatabaseProvider';
+import { useLocale } from '@/providers/LocaleProvider';
 import { getReminderFired, subscribeReminderFired } from '@/stores/reminderStore';
 import { useEntitlement } from '@/hooks/useEntitlement';
 import { celebrate } from '@/lib/haptics';
@@ -57,16 +58,6 @@ function PulsingDot() {
   return <Animated.View style={[styles.reminderDot, style]} />;
 }
 
-function fmt(n: number) {
-  return n.toLocaleString('fr-FR').replace(/ /g, ' ');
-}
-
-function getDateStr(d: Date) {
-  const months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  const days = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-  return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
-}
-
 function fmtHM(totalMin: number): string {
   const h = Math.floor(totalMin / 60) % 24;
   const m = totalMin % 60;
@@ -81,6 +72,7 @@ function getNextReminderStr(
   sleepH: number,
   sleepM: number,
   intervalMin: number,
+  tomorrowAt: (time: string) => string,
 ): string {
   const wakeMin = wakeH * 60 + wakeM;
   const sleepMin = sleepH * 60 + sleepM;
@@ -92,7 +84,7 @@ function getNextReminderStr(
   let next = firstMin;
   while (next <= nowMin) next += intervalMin;
   if (next < sleepMin) return fmtHM(next);
-  return `Demain ${fmtHM(firstMin)}`;
+  return tomorrowAt(fmtHM(firstMin));
 }
 
 export default function HomeScreen() {
@@ -100,13 +92,14 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { goalMl, consumedMl, progressPct, refresh } = useHydration();
   const dbState = useDatabase();
+  const { t, formatMl: fmt, formatDate } = useLocale();
   const { isPremium } = useEntitlement();
   // The ritual (reminders + lock) is premium; DEV_MODE keeps it testable
   // without a sandbox purchase.
   const ritualLocked = !isPremium && !DEV_MODE;
 
   const [streak, setStreak] = useState(0);
-  const [todayStr] = useState(() => getDateStr(new Date()));
+  const [todayStr] = useState(() => formatDate(new Date()));
   const [nextReminder, setNextReminder] = useState('--:--');
   const [notifEnabled, setNotifEnabled] = useState(true);
   const [reminderFired, setReminderFiredState] = useState(getReminderFired);
@@ -137,11 +130,13 @@ export default function HomeScreen() {
       getSetting('notifications_enabled'),
     ]);
     setNotifEnabled(notif);
-    setNextReminder(getNextReminderStr(wH, wM, sH, sM ?? 0, interval));
+    setNextReminder(
+      getNextReminderStr(wH, wM, sH, sM ?? 0, interval, (time) => t('home.tomorrowAt', { time })),
+    );
 
     const stats = await getWeekStats();
     setStreak(calculerSerieEnCours(stats, goalMlRef.current, new Date()));
-  }, [dbState]);
+  }, [dbState, t]);
 
   // Focus tracking: reload the daily data on every return to this tab, and
   // freeze the water (waves + gyro) while another tab is showing — tabs keep
@@ -216,8 +211,8 @@ export default function HomeScreen() {
   const remaining = Math.max(0, goalMl - consumedMl);
   const over = Math.max(0, consumedMl - goalMl);
   const homeSub = over > 0
-    ? `+${fmt(over)} ml au-delà de l'objectif`
-    : `il reste ${fmt(remaining)} ml`;
+    ? t('home.over', { amount: fmt(over) })
+    : t('home.remaining', { amount: fmt(remaining) });
 
   return (
     <View
@@ -254,12 +249,12 @@ export default function HomeScreen() {
           }}
         >
           <View>
-            <Text style={styles.title}>{"Aujourd'hui"}</Text>
+            <Text style={styles.title}>{t('home.title')}</Text>
             <Text style={styles.dateSub}>{todayStr}</Text>
             {/* White copy, revealed only below the waterline */}
             <Animated.View style={[styles.whiteClip, whiteClipStyle]} pointerEvents="none">
               <Animated.View style={whiteOffsetStyle}>
-                <Text style={[styles.title, styles.titleWhite]}>{"Aujourd'hui"}</Text>
+                <Text style={[styles.title, styles.titleWhite]}>{t('home.title')}</Text>
                 <Text style={[styles.dateSub, styles.dateWhite]}>{todayStr}</Text>
               </Animated.View>
             </Animated.View>
@@ -267,7 +262,7 @@ export default function HomeScreen() {
           <GlassCard radius={Radius.full} style={styles.streakPill}>
             <Droplets size={16} color={Colors.primaryDark} strokeWidth={2.4} />
             <Text style={styles.streakCount}>{streak}</Text>
-            <Text style={styles.streakLabel}>{streak === 1 ? 'jour' : 'jours'}</Text>
+            <Text style={styles.streakLabel}>{streak === 1 ? t('common.day') : t('common.days')}</Text>
           </GlassCard>
         </View>
 
@@ -295,15 +290,15 @@ export default function HomeScreen() {
           <PressableScale
             onPress={() => router.push({ pathname: '/onboarding/paywall', params: { source: 'app' } })}
             accessibilityRole="button"
-            accessibilityLabel="Activer le rituel"
+            accessibilityLabel={t('home.a11yActivateRitual')}
           >
             <GlassCard radius={Radius.lg} style={styles.reminderCard}>
               <View style={styles.reminderIconWrap}>
                 <Sparkles size={21} color={Colors.white} strokeWidth={2.2} />
               </View>
               <View style={styles.reminderText}>
-                <Text style={styles.reminderSubLabel}>Rituel en pause</Text>
-                <Text style={styles.reminderTime}>Activer le verrou et les rappels</Text>
+                <Text style={styles.reminderSubLabel}>{t('home.ritualPaused')}</Text>
+                <Text style={styles.reminderTime}>{t('home.ritualUnlock')}</Text>
               </View>
               <ChevronRight size={18} color={Colors.textTertiary} strokeWidth={2.4} />
             </GlassCard>
@@ -313,7 +308,7 @@ export default function HomeScreen() {
             onPress={() => (reminderFired || DEV_MODE) && router.push('/unlock')}
             disabled={!reminderFired && !DEV_MODE}
             accessibilityRole="button"
-            accessibilityLabel="Prochain rappel"
+            accessibilityLabel={t('home.a11yNextReminder')}
           >
             <GlassCard radius={Radius.lg} style={[styles.reminderCard, !reminderFired && styles.reminderCardLocked]}>
               <View style={[styles.reminderIconWrap, !reminderFired && styles.reminderIconLocked]}>
@@ -326,10 +321,10 @@ export default function HomeScreen() {
               </View>
               <View style={styles.reminderText}>
                 <Text style={styles.reminderSubLabel}>
-                  {reminderFired ? 'Rappel déclenché !' : 'Prochain rappel'}
+                  {reminderFired ? t('home.reminderFired') : t('home.nextReminder')}
                 </Text>
                 <Text style={[styles.reminderTime, !reminderFired && styles.reminderTimeLocked]}>
-                  {reminderFired ? 'Bois ta dose →' : (notifEnabled ? nextReminder : 'Rappels désactivés')}
+                  {reminderFired ? t('home.drinkYourDose') : (notifEnabled ? nextReminder : t('home.remindersOff'))}
                 </Text>
               </View>
               {reminderFired && <ChevronRight size={18} color={Colors.textTertiary} strokeWidth={2.4} />}
@@ -343,10 +338,10 @@ export default function HomeScreen() {
           onPress={() => router.push('/add-water')}
           haptic
           accessibilityRole="button"
-          accessibilityLabel="Ajouter de l'eau"
+          accessibilityLabel={t('home.addWater')}
         >
           <Plus size={20} color={Colors.primaryDark} strokeWidth={2.6} />
-          <Text style={styles.addBtnText}>{"Ajouter de l'eau"}</Text>
+          <Text style={styles.addBtnText}>{t('home.addWater')}</Text>
         </PressableScale>
       </View>
     </View>
@@ -393,12 +388,13 @@ const styles = StyleSheet.create({
     ...Shadow.medium,
   },
   statsRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  // No lineHeight here: AnimatedNumber strips it anyway (see its comment), and
+  // leaving a dead property in would just invite someone to "fix" the value.
   statsConsumed: {
     fontFamily: Fonts.bold,
     fontSize: 46,
     letterSpacing: -1.5,
     color: Colors.primaryDark,
-    lineHeight: 50,
   },
   statsGoal: { fontFamily: Fonts.medium, fontSize: 18, color: Colors.textSecondary },
   statsSub: {

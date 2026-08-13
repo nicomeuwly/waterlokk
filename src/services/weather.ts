@@ -13,7 +13,11 @@ export async function getCurrentTemperature(): Promise<number | null> {
   }
 
   try {
-    const { status } = await Location.requestForegroundPermissionsAsync();
+    // Read, never request. The permission prompt belongs to
+    // onboarding/location — asking from here made iOS raise the system
+    // dialog on top of the unlock ritual (and settings) on every open,
+    // because the cache is only filled on success.
+    const { status } = await Location.getForegroundPermissionsAsync();
     if (status !== 'granted') return null;
 
     const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });

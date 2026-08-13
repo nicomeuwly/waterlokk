@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   TextInput,
   StyleSheet,
@@ -10,6 +10,7 @@ import Animated, {
   useSharedValue,
   useAnimatedProps,
   withTiming,
+  runOnJS,
   Easing,
 } from 'react-native-reanimated';
 import { Motion } from '@/theme';
@@ -45,9 +46,26 @@ interface Props {
 // UI thread without re-rendering React.
 export function AnimatedNumber({ value, from, suffix = '', style, duration = Motion.duration.count }: Props) {
   const sv = useSharedValue(from ?? value);
+  // The native `text` prop only sticks while React leaves the input
+  // uncontrolled, and it is written from the UI thread — on a screen that
+  // mounts with its final value already set (history renders only after
+  // loading resolves) that write lands before the view exists and is lost,
+  // leaving the stale `defaultValue` on screen. Mirroring the animation into
+  // JS state and rendering it as `value` makes the text correct whatever the
+  // mount timing; animatedProps still drives the per-frame updates.
+  const [displayed, setDisplayed] = useState(from ?? value);
 
   useEffect(() => {
-    sv.value = withTiming(value, { duration, easing: Easing.out(Easing.cubic) });
+    // The completion callback re-syncs React once, when the roll ends — the
+    // per-frame text keeps coming from animatedProps, so this costs one
+    // render per value change rather than one per frame.
+    sv.value = withTiming(
+      value,
+      { duration, easing: Easing.out(Easing.cubic) },
+      (finished) => {
+        if (finished) runOnJS(setDisplayed)(value);
+      },
+    );
   }, [value, duration, sv]);
 
   // `text` is a native-only prop (not in TextInputProps), hence the cast —
@@ -59,7 +77,7 @@ export function AnimatedNumber({ value, from, suffix = '', style, duration = Mot
   return (
     <AnimatedTextInput
       editable={false}
-      defaultValue={formatMl(from ?? value) + suffix}
+      value={formatMl(displayed) + suffix}
       animatedProps={animatedProps}
       underlineColorAndroid="transparent"
       accessibilityLabel={formatMl(value) + suffix}

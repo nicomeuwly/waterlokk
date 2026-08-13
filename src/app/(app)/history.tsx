@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -14,6 +15,12 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { getWeekStats } from '@/data/entries';
 import { getSetting } from '@/data/settings';
 import { calculerObjectifQuotidien } from '@/core/hydration';
+import {
+  calculerSerieEnCours,
+  compterJoursAtteints,
+  calculerMeilleureSerie,
+  toLocalDateStr,
+} from '@/core/streak';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { Colors, Fonts, Radius, Shadow, TabBarHeight } from '@/theme';
 
@@ -55,7 +62,7 @@ const DAY_LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
 function WeekBarChart({ stats, goal }: { stats: DayStat[]; goal: number }) {
   const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
+  const todayStr = toLocalDateStr(today);
 
   // Calendar week, Monday through Sunday. Future days simply stay empty.
   const monday = new Date(today);
@@ -64,7 +71,7 @@ function WeekBarChart({ stats, goal }: { stats: DayStat[]; goal: number }) {
   for (let i = 0; i < 7; i++) {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
-    const dateStr = d.toISOString().slice(0, 10);
+    const dateStr = toLocalDateStr(d);
     const stat = stats.find((s) => s.date === dateStr);
     week.push({ date: dateStr, total: stat?.total ?? 0, label: DAY_LETTERS[d.getDay()] ?? '' });
   }
@@ -161,27 +168,18 @@ export default function HistoryScreen() {
     setGoal(g);
     setWeekStats(stats);
 
-    const today = new Date().toISOString().slice(0, 10);
-    let cur = 0, best = 0, days = 0;
-    for (const stat of stats) {
-      if (stat.date !== today && stat.total >= g) {
-        cur++;
-        days++;
-        best = Math.max(best, cur);
-      } else if (stat.date !== today) {
-        cur = 0;
-      }
-    }
-    setStreak(cur);
-    setDaysReached(days);
-    setBestStreak(best);
+    const now = new Date();
+    setStreak(calculerSerieEnCours(stats, g, now));
+    setDaysReached(compterJoursAtteints(stats, g, now));
+    setBestStreak(calculerMeilleureSerie(stats, g, now));
     setLoading(false);
   }, [dbState]);
 
-  // Async data load: every setState happens after an await (post-paint), the
-  // sync-setState rule just can't see through the async boundary.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); }, [load]);
+  // Reloaded on every focus, like home: water added from the sheet or the
+  // unlock ritual has to show up when coming back to this tab. Tabs keep
+  // their screens mounted, so a mount-only load goes stale for the rest of
+  // the session.
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   if (loading) return (
     <View style={styles.center}>
@@ -228,7 +226,7 @@ export default function HistoryScreen() {
             <Trophy size={16} color={Colors.accent} strokeWidth={2.2} />
             <Text style={styles.bestLabel}>Meilleure série</Text>
           </View>
-          <Text style={styles.bestValue}>{bestStreak} jours</Text>
+          <Text style={styles.bestValue}>{bestStreak} {bestStreak === 1 ? 'jour' : 'jours'}</Text>
         </View>
       </View>
     </View>

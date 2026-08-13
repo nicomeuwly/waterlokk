@@ -7,6 +7,7 @@ import { OnboardingHeader } from '@/components/OnboardingHeader';
 import { Button } from '@/components/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { setSetting } from '@/data/settings';
+import { estCoucheTardif } from '@/core/schedule';
 import { selectionTick } from '@/lib/haptics';
 import { Colors, Fonts } from '@/theme';
 
@@ -118,6 +119,11 @@ export default function ScheduleScreen() {
                 <Text style={styles.timelineBold}>{fmtHM(sleepMin)}</Text>
                 {' '}· <Text style={styles.timelineBold}>{activeH.toFixed(1)} h</Text>
               </Text>
+              {estCoucheTardif(sleepMin) && (
+                <Text style={styles.timelineNote}>
+                  {"Les rappels s'arrêtent à minuit : la fenêtre ne peut pas déborder sur le lendemain."}
+                </Text>
+              )}
             </View>
           </View>
         </View>
@@ -177,4 +183,12 @@ const styles = StyleSheet.create({
   },
   timelineSummary: { fontFamily: Fonts.regular, fontSize: 14, color: Colors.textSecondary, textAlign: 'center' },
   timelineBold: { fontFamily: Fonts.bold, color: Colors.textPrimary },
+  timelineNote: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: Colors.textTertiary,
+    textAlign: 'center',
+    marginTop: 8,
+  },
 });

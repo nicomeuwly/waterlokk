@@ -14,6 +14,7 @@ import Animated, {
 import { ChevronRight, Sun, Moon, Minus, Plus } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import Purchases from 'react-native-purchases';
+import * as Location from 'expo-location';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { setSetting, getAllSettings } from '@/data/settings';
@@ -32,6 +33,7 @@ import { restorePurchases } from '@/services/purchases';
 import { useEntitlement } from '@/hooks/useEntitlement';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { calculerObjectifQuotidien } from '@/core/hydration';
+import { estCoucheTardif } from '@/core/schedule';
 import { setReminderFired } from '@/stores/reminderStore';
 import { selectionTick } from '@/lib/haptics';
 import { DEV_MODE } from '@/lib/devMode';
@@ -248,6 +250,10 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
   const decSleep = () => setSleepMin(v => Math.max(wakeMin + STEP, v - STEP));
 
   const activeH = ((sleepMin - wakeMin) / 60).toFixed(1);
+  // The window can't cross midnight (the steppers keep sleep > wake), so a
+  // late sleep time silently means "no reminders after midnight". Saying it
+  // out loud beats letting a night owl think the app is broken.
+  const lateSleeper = estCoucheTardif(sleepMin);
 
   function handleSave() {
     const wk = toHM(wakeMin);
@@ -286,6 +292,11 @@ function ScheduleModal({ wakeH, wakeM, sleepH, sleepM, onClose, onSave }: {
       <Text style={schedStyles.summary}>
         Fenêtre active de <Text style={schedStyles.summaryBold}>{fmtHM(wakeMin)}</Text> à <Text style={schedStyles.summaryBold}>{fmtHM(sleepMin)}</Text> · <Text style={schedStyles.summaryBold}>{activeH} h</Text>
       </Text>
+      {lateSleeper && (
+        <Text style={schedStyles.note}>
+          {"Les rappels s'arrêtent à minuit : la fenêtre ne peut pas déborder sur le lendemain."}
+        </Text>
+      )}
       <ModalButtons onCancel={onClose} onSave={handleSave} />
     </SettingsModal>
   );
@@ -307,6 +318,14 @@ const schedStyles = StyleSheet.create({
   timeVal: { fontFamily: Fonts.bold, fontSize: 18, color: Colors.textPrimary },
   summary: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textTertiary, textAlign: 'center', marginTop: 14 },
   summaryBold: { fontFamily: Fonts.semiBold, color: Colors.textPrimary },
+  note: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: Colors.textTertiary,
+    textAlign: 'center',
+    marginTop: 8,
+  },
 });
 
 // ─── Interval modal ───────────────────────────────────────────────────────────
@@ -396,11 +415,14 @@ export default function SettingsScreen() {
   const [intervalModal, setIntervalModal] = useState(false);
   const [blockerGranted, setBlockerGranted] = useState(false);
   const [blockedCount, setBlockedCount] = useState(0);
+  const [locationGranted, setLocationGranted] = useState(false);
 
   const load = useCallback(async () => {
     if (dbState !== 'ready') return;
     const s = await getAllSettings();
     setSettings(s);
+    const { status } = await Location.getForegroundPermissionsAsync();
+    setLocationGranted(status === 'granted');
     try {
       const { getCurrentTemperature } = await import('@/services/weather');
       const t = await getCurrentTemperature();
@@ -479,6 +501,22 @@ export default function SettingsScreen() {
     setIntervalModal(false);
   }
 
+  // The weather service only ever reads the permission (it used to request it
+  // and popped the system dialog over the unlock ritual), so this row is the
+  // one place that asks.
+  async function handleRequestLocation() {
+    const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+    const granted = status === 'granted';
+    setLocationGranted(granted);
+    if (granted) {
+      const { clearWeatherCache, getCurrentTemperature } = await import('@/services/weather');
+      clearWeatherCache();
+      setWeatherTemp(await getCurrentTemperature());
+    } else if (!canAskAgain) {
+      await Linking.openSettings();
+    }
+  }
+
   async function handleRestorePurchases() {
     const ok = await restorePurchases();
     Alert.alert(ok ? 'Achats restaurés' : 'Aucun achat trouvé', ok ? 'Ton abonnement est actif.' : 'Aucun abonnement actif à restaurer.');
@@ -522,6 +560,11 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             await deleteAllEntries();
+            // Home and history read their totals on focus, so they pick the
+            // empty database up on the way back — but the reminder-fired flag
+            // is module state that would otherwise survive the wipe and still
+            // offer an unlock for a dose that no longer exists.
+            setReminderFired(false);
             Alert.alert('Données supprimées', 'Ton historique a été effacé.');
           },
         },
@@ -636,7 +679,18 @@ export default function SettingsScreen() {
           <View style={styles.group}>
             <Row
               label="Accès à la position"
-              right={<AnimatedToggle value={true} onChange={() => Linking.openSettings()} />}
+              sublabel={locationGranted ? undefined : 'Refusé — la dose ignore la météo'}
+              right={
+                <AnimatedToggle
+                  value={locationGranted}
+                  onChange={() => {
+                    // Once answered, iOS only lets the user change this from
+                    // the system settings — same pattern as Screen Time above.
+                    if (locationGranted) void Linking.openSettings();
+                    else void handleRequestLocation();
+                  }}
+                />
+              }
             />
             {tempLabel && (
               <>

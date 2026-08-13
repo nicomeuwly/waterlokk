@@ -23,6 +23,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { useHydration } from '@/hooks/useHydration';
 import { getSetting } from '@/data/settings';
 import { getWeekStats } from '@/data/entries';
+import { calculerSerieEnCours } from '@/core/streak';
 import { useDatabase } from '@/providers/DatabaseProvider';
 import { getReminderFired, subscribeReminderFired } from '@/stores/reminderStore';
 import { useEntitlement } from '@/hooks/useEntitlement';
@@ -139,14 +140,7 @@ export default function HomeScreen() {
     setNextReminder(getNextReminderStr(wH, wM, sH, sM ?? 0, interval));
 
     const stats = await getWeekStats();
-    const today = new Date().toISOString().slice(0, 10);
-    let s = 0;
-    for (let i = stats.length - 1; i >= 0; i--) {
-      const stat = stats[i];
-      if (stat && stat.date !== today && stat.total >= goalMlRef.current) s++;
-      else if (stat && stat.date !== today) break;
-    }
-    setStreak(s);
+    setStreak(calculerSerieEnCours(stats, goalMlRef.current, new Date()));
   }, [dbState]);
 
   // Focus tracking: reload the daily data on every return to this tab, and
@@ -273,14 +267,18 @@ export default function HomeScreen() {
           <GlassCard radius={Radius.full} style={styles.streakPill}>
             <Droplets size={16} color={Colors.primaryDark} strokeWidth={2.4} />
             <Text style={styles.streakCount}>{streak}</Text>
-            <Text style={styles.streakLabel}>jours</Text>
+            <Text style={styles.streakLabel}>{streak === 1 ? 'jour' : 'jours'}</Text>
           </GlassCard>
         </View>
 
         {/* Center stats — frosted card floating on the water */}
         <View style={styles.centerZone}>
           <Animated.View style={cardStyle}>
-            <GlassCard radius={Radius.xl} style={styles.statsCard}>
+            {/* Denser fill than the default glass: this card ends up fully
+                submerged once the goal is reached, and the standard
+                translucency let the dark water wash out "/ 2 500 ml" and the
+                sub-label. */}
+            <GlassCard radius={Radius.xl} fillColor="rgba(255,255,255,0.88)" style={styles.statsCard}>
               <View style={styles.statsRow}>
                 <AnimatedNumber value={consumedMl} style={styles.statsConsumed} />
                 <Text style={styles.statsGoal}>/ {fmt(goalMl)} ml</Text>

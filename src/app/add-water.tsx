@@ -13,11 +13,14 @@ const PRESETS = [
   { label: '500 ml', value: 500, fillPct: 88 },
 ];
 
+const MAX_CUSTOM_ML = 2000;
+
 export default function AddWaterSheet() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [custom, setCustom] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   // Size the detent to the measured content so the sheet hugs it exactly
   // while staying attached to the bottom edge of the screen.
@@ -39,9 +42,14 @@ export default function AddWaterSheet() {
 
   async function handleCustom() {
     const ml = parseInt(custom, 10);
-    if (!isNaN(ml) && ml > 0 && ml <= 2000) {
+    if (!isNaN(ml) && ml > 0 && ml <= MAX_CUSTOM_ML) {
+      setError(null);
       await handleAdd(ml);
+      return;
     }
+    // Silently doing nothing reads as a broken button: 4 digits fit in the
+    // field, so "9999" is typable and used to be swallowed without a word.
+    setError(`Entre une quantité entre 1 et ${MAX_CUSTOM_ML} ml.`);
   }
 
   return (
@@ -73,7 +81,10 @@ export default function AddWaterSheet() {
           placeholderTextColor={Colors.textTertiary}
           keyboardType="number-pad"
           value={custom}
-          onChangeText={setCustom}
+          onChangeText={(t: string) => {
+            setCustom(t);
+            if (error) setError(null);
+          }}
           maxLength={4}
           accessibilityLabel="Quantité personnalisée en millilitres"
           autoFocus={false}
@@ -88,6 +99,8 @@ export default function AddWaterSheet() {
           <Text style={styles.addBtnText}>Ajouter</Text>
         </PressableScale>
       </View>
+
+      {error !== null && <Text style={styles.error}>{error}</Text>}
     </View>
   );
 }
@@ -174,5 +187,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bold,
     fontSize: 16,
     color: Colors.white,
+  },
+  // The container uses `gap`, so the row above already provides the spacing.
+  error: {
+    fontFamily: Fonts.medium,
+    fontSize: 13.5,
+    color: Colors.error,
   },
 });
